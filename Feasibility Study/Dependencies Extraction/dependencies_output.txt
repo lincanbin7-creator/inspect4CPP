@@ -1,0 +1,4 @@
+Extracted Dependencies from example.cpp
+Internal Headers: {'coreml/whisper-encoder.h', 'openvino/whisper-openvino-encoder.h'}
+External Headers: {'whisper.h', 'ggml-cpp.h', 'ggml.h', 'ggml-backend.h', 'ggml-alloc.h'}
+CMake Dependencies: {'Boost REQUIRED', 'MyApp', 'OpenCV REQUIRED'}
