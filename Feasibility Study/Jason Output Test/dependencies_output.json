@@ -1,0 +1,2014 @@
+{
+    "source_file": "example.cpp",
+    "dependencies": {
+        "internal_headers": [
+            "openvino/whisper-openvino-encoder.h",
+            "coreml/whisper-encoder.h"
+        ],
+        "external_headers": [
+            "ggml-alloc.h",
+            "whisper.h",
+            "ggml.h",
+            "ggml-backend.h",
+            "ggml-cpp.h"
+        ],
+        "cmake_dependencies": [
+            "MyApp",
+            "OpenCV REQUIRED",
+            "Boost REQUIRED"
+        ]
+    },
+    "functions": [
+        {
+            "name": "defined",
+            "arguments": [
+                "_MSC_VER"
+            ],
+            "return_type": "if"
+        },
+        {
+            "name": "warning",
+            "arguments": [
+                "disable: 4244 4267"
+            ],
+            "return_type": "pragma"
+        },
+        {
+            "name": "defined",
+            "arguments": [
+                "WHISPER_BIG_ENDIAN"
+            ],
+            "return_type": "if"
+        },
+        {
+            "name": "byteswap",
+            "arguments": [
+                "T value"
+            ],
+            "return_type": "T"
+        },
+        {
+            "name": "byteswap_tensor_data",
+            "arguments": [
+                "ggml_tensor * tensor"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "byteswap_tensor",
+            "arguments": [
+                "ggml_tensor * tensor"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "BYTESWAP_VALUE",
+            "arguments": [
+                "d"
+            ],
+            "return_type": "define"
+        },
+        {
+            "name": "BYTESWAP_FILTERS",
+            "arguments": [
+                "f"
+            ],
+            "return_type": "define"
+        },
+        {
+            "name": "BYTESWAP_TENSOR",
+            "arguments": [
+                "t"
+            ],
+            "return_type": "define"
+        },
+        {
+            "name": "BYTESWAP_VALUE",
+            "arguments": [
+                "d"
+            ],
+            "return_type": "define"
+        },
+        {
+            "name": "BYTESWAP_FILTERS",
+            "arguments": [
+                "f"
+            ],
+            "return_type": "define"
+        },
+        {
+            "name": "BYTESWAP_TENSOR",
+            "arguments": [
+                "t"
+            ],
+            "return_type": "define"
+        },
+        {
+            "name": "WHISPER_ATTRIBUTE_FORMAT",
+            "arguments": [
+                "..."
+            ],
+            "return_type": "define"
+        },
+        {
+            "name": "WHISPER_ATTRIBUTE_FORMAT",
+            "arguments": [
+                "..."
+            ],
+            "return_type": "define"
+        },
+        {
+            "name": "WHISPER_ATTRIBUTE_FORMAT",
+            "arguments": [
+                "..."
+            ],
+            "return_type": "define"
+        },
+        {
+            "name": "whisper_log_internal",
+            "arguments": [
+                "ggml_log_level level",
+                " const char * format",
+                " ..."
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "whisper_log_callback_default",
+            "arguments": [
+                "ggml_log_level level",
+                " const char * text",
+                " void * user_data"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "WHISPER_LOG_ERROR",
+            "arguments": [
+                "..."
+            ],
+            "return_type": "define"
+        },
+        {
+            "name": "WHISPER_LOG_WARN",
+            "arguments": [
+                "..."
+            ],
+            "return_type": "define"
+        },
+        {
+            "name": "WHISPER_LOG_INFO",
+            "arguments": [
+                "..."
+            ],
+            "return_type": "define"
+        },
+        {
+            "name": "defined",
+            "arguments": [
+                "WHISPER_DEBUG"
+            ],
+            "return_type": "if"
+        },
+        {
+            "name": "WHISPER_LOG_DEBUG",
+            "arguments": [
+                "..."
+            ],
+            "return_type": "define"
+        },
+        {
+            "name": "WHISPER_LOG_DEBUG",
+            "arguments": [
+                "..."
+            ],
+            "return_type": "define"
+        },
+        {
+            "name": "WHISPER_ASSERT",
+            "arguments": [
+                "x"
+            ],
+            "return_type": "define"
+        },
+        {
+            "name": "ggml_backend_graph_compute",
+            "arguments": [
+                "backend.get("
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "whisper_load_backends",
+            "arguments": [],
+            "return_type": "void"
+        },
+        {
+            "name": "whisper_get_f32_nd",
+            "arguments": [
+                "const struct ggml_tensor * t",
+                " int64_t i0",
+                " int64_t i1",
+                " int64_t i2",
+                " int64_t i3"
+            ],
+            "return_type": "float"
+        },
+        {
+            "name": "whisper_set_f32_nd",
+            "arguments": [
+                "struct ggml_tensor * t",
+                " int64_t i0",
+                " int64_t i1",
+                " int64_t i2",
+                " int64_t i3",
+                " float v"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "whisper_get_i32_nd",
+            "arguments": [
+                "const struct ggml_tensor * t",
+                " int64_t i0",
+                " int64_t i1",
+                " int64_t i2",
+                " int64_t i3"
+            ],
+            "return_type": "int32_t"
+        },
+        {
+            "name": "whisper_set_i32_nd",
+            "arguments": [
+                "struct ggml_tensor * t",
+                " int64_t i0",
+                " int64_t i1",
+                " int64_t i2",
+                " int64_t i3",
+                " int32_t v"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "ggml_mul_mat",
+            "arguments": [
+                "ctx",
+                " x",
+                " y"
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "defined",
+            "arguments": [
+                "GGML_USE_METAL"
+            ],
+            "return_type": "if"
+        },
+        {
+            "name": "get_alignment_heads_by_layer",
+            "arguments": [
+                "const whisper_context_params & cparams",
+                " int il",
+                " int32_t n_text_layer",
+                " int32_t n_head"
+            ],
+            "return_type": "vector<uint32_t>"
+        },
+        {
+            "name": "tokens",
+            "arguments": [
+                "used only for multilingual models"
+            ],
+            "return_type": "task"
+        },
+        {
+            "name": "is_multilingual",
+            "arguments": [],
+            "return_type": "bool"
+        },
+        {
+            "name": "num_languages",
+            "arguments": [],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_batch_init",
+            "arguments": [
+                "int32_t n_tokens",
+                " int32_t n_seq_max"
+            ],
+            "return_type": "whisper_batch"
+        },
+        {
+            "name": "whisper_batch_free",
+            "arguments": [
+                "struct whisper_batch batch"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "whisper_batch_prep_legacy",
+            "arguments": [
+                "whisper_batch & batch",
+                " const whisper_token * tokens",
+                " int n_tokens",
+                " int n_past",
+                " int seq_id"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "struct",
+            "arguments": [
+                "reason: std::pair is very slow"
+            ],
+            "return_type": "pair"
+        },
+        {
+            "name": "whisper_sched_size",
+            "arguments": [
+                "struct whisper_sched & allocr"
+            ],
+            "return_type": "size_t"
+        },
+        {
+            "name": "whisper_sched_graph_init",
+            "arguments": [
+                "struct whisper_sched & allocr",
+                " std::vector<ggml_backend_t> backends",
+                " std::function<struct ggml_cgraph *("
+            ],
+            "return_type": "bool"
+        },
+        {
+            "name": "hparams",
+            "arguments": [
+                "Whisper tiny"
+            ],
+            "return_type": "default"
+        },
+        {
+            "name": "has_seq_id",
+            "arguments": [
+                "const whisper_seq_id & id"
+            ],
+            "return_type": "bool"
+        },
+        {
+            "name": "far",
+            "arguments": [
+                "unshifted"
+            ],
+            "return_type": "so"
+        },
+        {
+            "name": "iteration",
+            "arguments": [
+                "used to truncate the tokens array"
+            ],
+            "return_type": "current"
+        },
+        {
+            "name": "tokens",
+            "arguments": [
+                "first result_len tokens"
+            ],
+            "return_type": "the"
+        },
+        {
+            "name": "whisper_decode",
+            "arguments": [
+                "1-dimensional array: [n_vocab]"
+            ],
+            "return_type": "last"
+        },
+        {
+            "name": "output",
+            "arguments": [
+                "2-dimensional array: [n_tokens][n_vocab]"
+            ],
+            "return_type": "decode"
+        },
+        {
+            "name": "whisper_init_from_file_with_params",
+            "arguments": [],
+            "return_type": "by"
+        },
+        {
+            "name": "type",
+            "arguments": [
+                "FP32 / FP16 / QX"
+            ],
+            "return_type": "weight"
+        },
+        {
+            "name": "type",
+            "arguments": [
+                "FP32 or FP16"
+            ],
+            "return_type": "intermediate"
+        },
+        {
+            "name": "whisper_init_from_file_with_params",
+            "arguments": [],
+            "return_type": "by"
+        },
+        {
+            "name": "read_safe",
+            "arguments": [
+                "whisper_model_loader * loader",
+                " T & dest"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "whisper_kv_cache_free",
+            "arguments": [
+                "struct whisper_kv_cache & cache"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "whisper_kv_cache_cell_max",
+            "arguments": [
+                "const struct whisper_kv_cache & cache"
+            ],
+            "return_type": "int32_t"
+        },
+        {
+            "name": "whisper_kv_cache_clear",
+            "arguments": [
+                "struct whisper_kv_cache & cache"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "cache.cells[i].has_seq_id(seq_id"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "whisper_kv_cache_get_padding",
+            "arguments": [
+                "const struct whisper_context & wctx"
+            ],
+            "return_type": "uint32_t"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "cparams.dtw_aheads_preset == WHISPER_AHEADS_N_TOP_MOST"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "aheads_masks_free",
+            "arguments": [
+                "struct whisper_aheads_masks & aheads_masks"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "aheads_masks_nbytes",
+            "arguments": [
+                "struct whisper_aheads_masks & aheads_masks"
+            ],
+            "return_type": "size_t"
+        },
+        {
+            "name": "whisper_backend_init_gpu",
+            "arguments": [
+                "const whisper_context_params & params"
+            ],
+            "return_type": "ggml_backend_t"
+        },
+        {
+            "name": "whisper_backend_init",
+            "arguments": [
+                "const whisper_context_params & params"
+            ],
+            "return_type": "vector<ggml_backend_t>"
+        },
+        {
+            "name": "whisper_default_buffer_type",
+            "arguments": [
+                "const whisper_context_params & params"
+            ],
+            "return_type": "ggml_backend_buffer_type_t"
+        },
+        {
+            "name": "whisper_model_load",
+            "arguments": [
+                "struct whisper_model_loader * loader",
+                " whisper_context & wctx"
+            ],
+            "return_type": "bool"
+        },
+        {
+            "name": "data",
+            "arguments": [
+                "bad magic"
+            ],
+            "return_type": "model"
+        },
+        {
+            "name": "model",
+            "arguments": [
+                "bad ftype value %d"
+            ],
+            "return_type": "invalid"
+        },
+        {
+            "name": "models",
+            "arguments": [
+                "i = 50256"
+            ],
+            "return_type": "language"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "i == vocab.token_eot"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "i == vocab.token_sot"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "i == vocab.token_translate"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "i == vocab.token_transcribe"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "i == vocab.token_solm"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "i == vocab.token_prev"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "i == vocab.token_nosp"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "i == vocab.token_not"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "i == vocab.token_beg"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "i > vocab.token_sot && i <= vocab.token_sot + vocab.num_languages("
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "tmp",
+            "arguments": [
+                "length"
+            ],
+            "return_type": "vector<char>"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "model.n_loaded != (int"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "whisper_encode_external",
+            "arguments": [
+                "const whisper_state & wstate"
+            ],
+            "return_type": "bool"
+        },
+        {
+            "name": "encoder",
+            "arguments": [
+                "ignore"
+            ],
+            "return_type": "the"
+        },
+        {
+            "name": "recording",
+            "arguments": [
+                "more specifically",
+                " its log mel spectrogram"
+            ],
+            "return_type": "audio"
+        },
+        {
+            "name": "spectrogram",
+            "arguments": [
+                "i.e. audio offset"
+            ],
+            "return_type": "mel"
+        },
+        {
+            "name": "defined",
+            "arguments": [
+                "WHISPER_USE_COREML"
+            ],
+            "return_type": "if"
+        },
+        {
+            "name": "defined",
+            "arguments": [
+                "WHISPER_USE_OPENVINO"
+            ],
+            "return_type": "elif"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "batch.n_tokens < 16"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "to_timestamp",
+            "arguments": [
+                "int64_t t",
+                " bool comma = false"
+            ],
+            "return_type": "string"
+        },
+        {
+            "name": "window",
+            "arguments": [
+                "Use cosf to eliminate difference"
+            ],
+            "return_type": "Hann"
+        },
+        {
+            "name": "fill_sin_cos_table",
+            "arguments": [],
+            "return_type": "void"
+        },
+        {
+            "name": "fill_hann_window",
+            "arguments": [
+                "int length",
+                " bool periodic",
+                " float * output"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "dft",
+            "arguments": [
+                "const float* in",
+                " int N",
+                " float* out"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "fft",
+            "arguments": [
+                "float* in",
+                " int N",
+                " float* out"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "fft_in",
+            "arguments": [
+                "frame_size * 2",
+                " 0.0"
+            ],
+            "return_type": "vector<float>"
+        },
+        {
+            "name": "fft_out",
+            "arguments": [
+                "frame_size * 2 * 2 * 2"
+            ],
+            "return_type": "vector<float>"
+        },
+        {
+            "name": "window",
+            "arguments": [
+                "~10% faster"
+            ],
+            "return_type": "Hann"
+        },
+        {
+            "name": "pow",
+            "arguments": [
+                "fft_out[2 * j + 0]",
+                " 2"
+            ],
+            "return_type": "Use"
+        },
+        {
+            "name": "loop",
+            "arguments": [
+                "suggested by GH user @lunixbochs"
+            ],
+            "return_type": "unroll"
+        },
+        {
+            "name": "audio",
+            "arguments": [
+                "480",
+                "000 samples"
+            ],
+            "return_type": "of"
+        },
+        {
+            "name": "workers",
+            "arguments": [
+                "n_threads - 1"
+            ],
+            "return_type": "thread>"
+        },
+        {
+            "name": "outFile",
+            "arguments": [
+                "\"log_mel_spectrogram.json\""
+            ],
+            "return_type": "ofstream"
+        },
+        {
+            "name": "tokenize",
+            "arguments": [
+                "const whisper_vocab & vocab",
+                " const std::string & text"
+            ],
+            "return_type": "id>"
+        },
+        {
+            "name": "re",
+            "arguments": [
+                "pat"
+            ],
+            "return_type": "regex"
+        },
+        {
+            "name": "whisper_get_coreml_path_encoder",
+            "arguments": [
+                "std::string path_bin"
+            ],
+            "return_type": "string"
+        },
+        {
+            "name": "whisper_openvino_get_path_encoder",
+            "arguments": [
+                "std::string path_bin"
+            ],
+            "return_type": "string"
+        },
+        {
+            "name": "whisper_openvino_get_path_cache",
+            "arguments": [
+                "std::string path_bin"
+            ],
+            "return_type": "string"
+        },
+        {
+            "name": "whisper_build_graph_conv",
+            "arguments": [
+                "*ctx",
+                " *state"
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "buffer",
+            "arguments": [
+                "conv"
+            ],
+            "return_type": "compute"
+        },
+        {
+            "name": "whisper_build_graph_encoder",
+            "arguments": [
+                "*ctx",
+                " *state"
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "buffer",
+            "arguments": [
+                "encode"
+            ],
+            "return_type": "compute"
+        },
+        {
+            "name": "whisper_build_graph_cross",
+            "arguments": [
+                "*ctx",
+                " *state"
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "buffer",
+            "arguments": [
+                "cross"
+            ],
+            "return_type": "compute"
+        },
+        {
+            "name": "whisper_build_graph_decoder",
+            "arguments": [
+                "*ctx",
+                " *state",
+                " state->batch",
+                " ctx->params.dtw_token_timestamps",
+                " true"
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "buffer",
+            "arguments": [
+                "decode"
+            ],
+            "return_type": "compute"
+        },
+        {
+            "name": "whisper_ctx_init_openvino_encoder_with_state",
+            "arguments": [
+                "ctx",
+                " ctx->state",
+                " model_path",
+                " device",
+                " cache_dir"
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "whisper_context_default_params",
+            "arguments": [],
+            "return_type": "whisper_context_params"
+        },
+        {
+            "name": "string",
+            "arguments": [
+                "UTF-16"
+            ],
+            "return_type": "wide"
+        },
+        {
+            "name": "whisper_init_with_params_no_state",
+            "arguments": [
+                "&loader",
+                " params"
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "whisper_init_from_file_with_params",
+            "arguments": [
+                "path_model",
+                " whisper_context_default_params("
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "whisper_init_from_buffer_with_params",
+            "arguments": [
+                "buffer",
+                " buffer_size",
+                " whisper_context_default_params("
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "whisper_init_with_params",
+            "arguments": [
+                "loader",
+                " whisper_context_default_params("
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "whisper_init_from_file_with_params_no_state",
+            "arguments": [
+                "path_model",
+                " whisper_context_default_params("
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "whisper_init_from_buffer_with_params_no_state",
+            "arguments": [
+                "buffer",
+                " buffer_size",
+                " whisper_context_default_params("
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "whisper_init_with_params_no_state",
+            "arguments": [
+                "loader",
+                " whisper_context_default_params("
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "whisper_free_state",
+            "arguments": [
+                "struct whisper_state * state"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "whisper_free",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "whisper_free_context_params",
+            "arguments": [
+                "struct whisper_context_params * params"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "whisper_free_params",
+            "arguments": [
+                "struct whisper_full_params * params"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "whisper_pcm_to_mel_with_state",
+            "arguments": [
+                "struct whisper_context * ctx",
+                " struct whisper_state * state",
+                " const float * samples",
+                " int n_samples",
+                " int n_threads"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_pcm_to_mel",
+            "arguments": [
+                "struct whisper_context * ctx",
+                " const float * samples",
+                " int n_samples",
+                " int n_threads"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_pcm_to_mel_with_state",
+            "arguments": [
+                "ctx",
+                " ctx->state",
+                " samples",
+                " n_samples",
+                " n_threads"
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "whisper_set_mel_with_state",
+            "arguments": [
+                "ctx",
+                " ctx->state",
+                " data",
+                " n_len",
+                " n_mel"
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "whisper_encode_with_state",
+            "arguments": [
+                "struct whisper_context * ctx",
+                " struct whisper_state * state",
+                " int offset",
+                " int n_threads"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_encode",
+            "arguments": [
+                "struct whisper_context * ctx",
+                " int offset",
+                " int n_threads"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_decode_with_state",
+            "arguments": [
+                "struct whisper_context * ctx",
+                " struct whisper_state * state",
+                " const whisper_token * tokens",
+                " int n_tokens",
+                " int n_past",
+                " int n_threads"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_decode",
+            "arguments": [
+                "struct whisper_context * ctx",
+                " const whisper_token * tokens",
+                " int n_tokens",
+                " int n_past",
+                " int n_threads"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_decode_with_state",
+            "arguments": [
+                "ctx",
+                " ctx->state",
+                " tokens",
+                " n_tokens",
+                " n_past",
+                " n_threads"
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "whisper_tokenize",
+            "arguments": [
+                "struct whisper_context * ctx",
+                " const char * text",
+                " whisper_token * tokens",
+                " int n_max_tokens"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_token_count",
+            "arguments": [
+                "struct whisper_context * ctx",
+                " const char * text"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_lang_max_id",
+            "arguments": [
+                "void"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_lang_id",
+            "arguments": [
+                "const char * lang"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "audio",
+            "arguments": [
+                "%dms"
+            ],
+            "return_type": "the"
+        },
+        {
+            "name": "whisper_lang_auto_detect_with_state",
+            "arguments": [
+                "ctx",
+                " ctx->state",
+                " offset_ms",
+                " n_threads",
+                " lang_probs"
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "whisper_model_n_vocab",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_model_n_audio_ctx",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_model_n_audio_state",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_model_n_audio_head",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_model_n_audio_layer",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_model_n_text_ctx",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_model_n_text_state",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_model_n_text_head",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_model_n_text_layer",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_model_n_mels",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_model_ftype",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_model_type",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_n_len_from_state",
+            "arguments": [
+                "struct whisper_state * state"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_n_len",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_n_vocab",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_n_text_ctx",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_n_audio_ctx",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_is_multilingual",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_token_eot",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "whisper_token"
+        },
+        {
+            "name": "whisper_token_sot",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "whisper_token"
+        },
+        {
+            "name": "whisper_token_solm",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "whisper_token"
+        },
+        {
+            "name": "whisper_token_prev",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "whisper_token"
+        },
+        {
+            "name": "whisper_token_nosp",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "whisper_token"
+        },
+        {
+            "name": "whisper_token_not",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "whisper_token"
+        },
+        {
+            "name": "whisper_token_beg",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "whisper_token"
+        },
+        {
+            "name": "whisper_token_lang",
+            "arguments": [
+                "struct whisper_context * ctx",
+                " int lang_id"
+            ],
+            "return_type": "whisper_token"
+        },
+        {
+            "name": "whisper_token_sot",
+            "arguments": [
+                "ctx"
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "whisper_token_translate",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "whisper_token"
+        },
+        {
+            "name": "whisper_token_transcribe",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "whisper_token"
+        },
+        {
+            "name": "whisper_print_timings",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "whisper_reset_timings",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "whisper_has_coreml",
+            "arguments": [
+                "void"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_has_openvino",
+            "arguments": [
+                "void"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_grammar_is_end_of_sequence",
+            "arguments": [
+                "const whisper_grammar_element * pos"
+            ],
+            "return_type": "bool"
+        },
+        {
+            "name": "pos",
+            "arguments": [
+                "regular or inverse range"
+            ],
+            "return_type": "at"
+        },
+        {
+            "name": "pos",
+            "arguments": [
+                "regular or inverse range"
+            ],
+            "return_type": "at"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "n_remain == 3"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "range",
+            "arguments": [
+                "terminal element"
+            ],
+            "return_type": "character"
+        },
+        {
+            "name": "top",
+            "arguments": [
+                "pos"
+            ],
+            "return_type": "the"
+        },
+        {
+            "name": "alternate",
+            "arguments": [
+                "WHISPER_GRETYPE_END",
+                " WHISPER_GRETYPE_ALT"
+            ],
+            "return_type": "of"
+        },
+        {
+            "name": "range",
+            "arguments": [
+                "see `whisper_grammar_advance_stack`"
+            ],
+            "return_type": "character"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "whisper_grammar_match_char(stack_pos",
+                " *tok.code_points"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "vec_rules",
+            "arguments": [
+                "n_rules"
+            ],
+            "return_type": "vector<whisper_grammar_element>>"
+        },
+        {
+            "name": "whisper_grammar_accept_token",
+            "arguments": [
+                "whisper_context & ctx",
+                " whisper_grammar & grammar",
+                " whisper_token token"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "whisper_context_params",
+            "arguments": [],
+            "return_type": "new"
+        },
+        {
+            "name": "whisper_full_params",
+            "arguments": [],
+            "return_type": "new"
+        },
+        {
+            "name": "whisper_full_default_params",
+            "arguments": [
+                "enum whisper_sampling_strategy strategy"
+            ],
+            "return_type": "whisper_full_params"
+        },
+        {
+            "name": "get_signal_energy",
+            "arguments": [
+                "const float * signal",
+                " int n_samples",
+                " int n_samples_per_half_window"
+            ],
+            "return_type": "vector<float>"
+        },
+        {
+            "name": "should_split_on_word",
+            "arguments": [
+                "const char * txt",
+                " bool split_on_word"
+            ],
+            "return_type": "bool"
+        },
+        {
+            "name": "whisper_wrap_segment",
+            "arguments": [
+                "struct whisper_context & ctx",
+                " struct whisper_state & state",
+                " int max_len",
+                " bool split_on_word"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "re",
+            "arguments": [
+                "params.suppress_regex"
+            ],
+            "return_type": "regex"
+        },
+        {
+            "name": "array",
+            "arguments": [
+                "log_softmax"
+            ],
+            "return_type": "logprobs"
+        },
+        {
+            "name": "array",
+            "arguments": [
+                "log_softmax"
+            ],
+            "return_type": "logprobs"
+        },
+        {
+            "name": "whisper_sequence_tokens_equal",
+            "arguments": [
+                "const whisper_sequence & a",
+                " const whisper_sequence & b"
+            ],
+            "return_type": "bool"
+        },
+        {
+            "name": "dist",
+            "arguments": [
+                "probs.begin("
+            ],
+            "return_type": "discrete_distribution<>"
+        },
+        {
+            "name": "dist",
+            "arguments": [
+                "probs.begin("
+            ],
+            "return_type": "discrete_distribution<>"
+        },
+        {
+            "name": "probs",
+            "arguments": [
+                "whisper_lang_max_id("
+            ],
+            "return_type": "vector<float>"
+        },
+        {
+            "name": "requested",
+            "arguments": [
+                "%d"
+            ],
+            "return_type": "decoders"
+        },
+        {
+            "name": "allowed",
+            "arguments": [
+                "%d > %d"
+            ],
+            "return_type": "maximum"
+        },
+        {
+            "name": "bc_per_dec",
+            "arguments": [
+                "n_decoders"
+            ],
+            "return_type": "vector<beam_candidate>>"
+        },
+        {
+            "name": "logprobs",
+            "arguments": [
+                "n_logits"
+            ],
+            "return_type": "vector<float>"
+        },
+        {
+            "name": "probs",
+            "arguments": [
+                "n_logits"
+            ],
+            "return_type": "vector<float>"
+        },
+        {
+            "name": "j_cur",
+            "arguments": [
+                "0"
+            ],
+            "return_type": "atomic<int>"
+        },
+        {
+            "name": "threads",
+            "arguments": [
+                "n_threads - 1"
+            ],
+            "return_type": "thread>"
+        },
+        {
+            "name": "seek_delta",
+            "arguments": [
+                "%d > %d"
+            ],
+            "return_type": "to"
+        },
+        {
+            "name": "failed",
+            "arguments": [
+                "result_len = 0"
+            ],
+            "return_type": "d"
+        },
+        {
+            "name": "finished",
+            "arguments": [
+                "i.e. completed or failed"
+            ],
+            "return_type": "have"
+        },
+        {
+            "name": "j_cur",
+            "arguments": [
+                "0"
+            ],
+            "return_type": "atomic<int>"
+        },
+        {
+            "name": "threads",
+            "arguments": [
+                "n_threads - 1"
+            ],
+            "return_type": "thread>"
+        },
+        {
+            "name": "whisper_full_with_state",
+            "arguments": [
+                "ctx",
+                " ctx->state",
+                " params",
+                " samples",
+                " n_samples"
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "whisper_full",
+            "arguments": [
+                "ctx",
+                " params",
+                " samples",
+                " n_samples"
+            ],
+            "return_type": "return"
+        },
+        {
+            "name": "workers",
+            "arguments": [
+                "n_processors - 1"
+            ],
+            "return_type": "thread>"
+        },
+        {
+            "name": "whisper_full_n_segments_from_state",
+            "arguments": [
+                "struct whisper_state * state"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_full_n_segments",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_full_lang_id_from_state",
+            "arguments": [
+                "struct whisper_state * state"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_full_lang_id",
+            "arguments": [
+                "struct whisper_context * ctx"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_full_get_segment_t0_from_state",
+            "arguments": [
+                "struct whisper_state * state",
+                " int i_segment"
+            ],
+            "return_type": "int64_t"
+        },
+        {
+            "name": "whisper_full_get_segment_t0",
+            "arguments": [
+                "struct whisper_context * ctx",
+                " int i_segment"
+            ],
+            "return_type": "int64_t"
+        },
+        {
+            "name": "whisper_full_get_segment_t1_from_state",
+            "arguments": [
+                "struct whisper_state * state",
+                " int i_segment"
+            ],
+            "return_type": "int64_t"
+        },
+        {
+            "name": "whisper_full_get_segment_t1",
+            "arguments": [
+                "struct whisper_context * ctx",
+                " int i_segment"
+            ],
+            "return_type": "int64_t"
+        },
+        {
+            "name": "whisper_full_get_segment_speaker_turn_next_from_state",
+            "arguments": [
+                "struct whisper_state * state",
+                " int i_segment"
+            ],
+            "return_type": "bool"
+        },
+        {
+            "name": "whisper_full_get_segment_speaker_turn_next",
+            "arguments": [
+                "struct whisper_context * ctx",
+                " int i_segment"
+            ],
+            "return_type": "bool"
+        },
+        {
+            "name": "whisper_full_n_tokens_from_state",
+            "arguments": [
+                "struct whisper_state * state",
+                " int i_segment"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_full_n_tokens",
+            "arguments": [
+                "struct whisper_context * ctx",
+                " int i_segment"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "whisper_full_get_token_id_from_state",
+            "arguments": [
+                "struct whisper_state * state",
+                " int i_segment",
+                " int i_token"
+            ],
+            "return_type": "whisper_token"
+        },
+        {
+            "name": "whisper_full_get_token_id",
+            "arguments": [
+                "struct whisper_context * ctx",
+                " int i_segment",
+                " int i_token"
+            ],
+            "return_type": "whisper_token"
+        },
+        {
+            "name": "whisper_full_get_token_data_from_state",
+            "arguments": [
+                "struct whisper_state * state",
+                " int i_segment",
+                " int i_token"
+            ],
+            "return_type": "whisper_token_data"
+        },
+        {
+            "name": "whisper_full_get_token_data",
+            "arguments": [
+                "struct whisper_context * ctx",
+                " int i_segment",
+                " int i_token"
+            ],
+            "return_type": "whisper_token_data"
+        },
+        {
+            "name": "whisper_full_get_token_p_from_state",
+            "arguments": [
+                "struct whisper_state * state",
+                " int i_segment",
+                " int i_token"
+            ],
+            "return_type": "float"
+        },
+        {
+            "name": "whisper_full_get_token_p",
+            "arguments": [
+                "struct whisper_context * ctx",
+                " int i_segment",
+                " int i_token"
+            ],
+            "return_type": "float"
+        },
+        {
+            "name": "whisper_full_get_segment_no_speech_prob",
+            "arguments": [
+                "struct whisper_context * ctx",
+                " int i_segment"
+            ],
+            "return_type": "float"
+        },
+        {
+            "name": "whisper_full_get_segment_no_speech_prob_from_state",
+            "arguments": [
+                "struct whisper_state * state",
+                " int i_segment"
+            ],
+            "return_type": "float"
+        },
+        {
+            "name": "whisper_bench_memcpy",
+            "arguments": [
+                "int n_threads"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "threads",
+            "arguments": [
+                "k - 1"
+            ],
+            "return_type": "thread>"
+        },
+        {
+            "name": "whisper_bench_ggml_mul_mat",
+            "arguments": [
+                "int n_threads"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "buf",
+            "arguments": [
+                "3llu*N_max*N_max*sizeof(float"
+            ],
+            "return_type": "vector<uint8_t>"
+        },
+        {
+            "name": "timestamp_to_sample",
+            "arguments": [
+                "int64_t t",
+                " int n_samples"
+            ],
+            "return_type": "int"
+        },
+        {
+            "name": "sample_to_timestamp",
+            "arguments": [
+                "int i_sample"
+            ],
+            "return_type": "int64_t"
+        },
+        {
+            "name": "voice_length",
+            "arguments": [
+                "const std::string & text"
+            ],
+            "return_type": "float"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "c == '",
+                "'"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "c == '.'"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "c == '!'"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "c == '?'"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "c >= '0' && c <= '9'"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "get_signal_energy",
+            "arguments": [
+                "const float * signal",
+                " int n_samples",
+                " int n_samples_per_half_window"
+            ],
+            "return_type": "vector<float>"
+        },
+        {
+            "name": "result",
+            "arguments": [
+                "n_samples"
+            ],
+            "return_type": "vector<float>"
+        },
+        {
+            "name": "up",
+            "arguments": [
+                "just in case"
+            ],
+            "return_type": "fix"
+        },
+        {
+            "name": "expand",
+            "arguments": [
+                "optional"
+            ],
+            "return_type": "token"
+        },
+        {
+            "name": "get_alignment_heads_by_layer",
+            "arguments": [
+                "const whisper_context_params & cparams",
+                " int il",
+                " int n_text_layer",
+                " int n_head"
+            ],
+            "return_type": "vector<uint32_t>"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "cparams.dtw_aheads_preset == WHISPER_AHEADS_N_TOP_MOST"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "c1 < c0 && c1 < c2"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "t == 1"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "t == 2"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "median_filter",
+            "arguments": [
+                "struct ggml_tensor * dst ",
+                " const struct ggml_tensor * a",
+                " int ith",
+                " int /*nth*/",
+                " void * userdata"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "if",
+            "arguments": [
+                "idx >= a->ne[2]"
+            ],
+            "return_type": "else"
+        },
+        {
+            "name": "is",
+            "arguments": [
+                "N_TOKENS-sot_sequence_length-1"
+            ],
+            "return_type": "dimension"
+        },
+        {
+            "name": "whisper_log_set",
+            "arguments": [
+                "ggml_log_callback log_callback",
+                " void * user_data"
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "whisper_log_internal",
+            "arguments": [
+                "ggml_log_level level",
+                " const char * format",
+                " ..."
+            ],
+            "return_type": "void"
+        },
+        {
+            "name": "whisper_log_callback_default",
+            "arguments": [
+                "ggml_log_level level",
+                " const char * text",
+                " void * user_data"
+            ],
+            "return_type": "void"
+        }
+    ],
+    "classes": []
+}
