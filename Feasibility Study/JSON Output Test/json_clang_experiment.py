@@ -15,7 +15,7 @@ else:
 
 # Check if a C++ file path is provided
 if len(sys.argv) < 2:
-    print("Usage: python jason_clang_experiment.py <cpp_file>")
+    print("Usage: python json_clang_experiment.py <cpp_file>")
     sys.exit(1)
 
 cpp_file = sys.argv[1]

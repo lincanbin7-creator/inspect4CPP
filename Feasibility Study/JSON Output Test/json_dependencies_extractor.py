@@ -65,7 +65,7 @@ def extract_functions_and_classes(file_path):
 
 if __name__ == "__main__":
     if len(sys.argv) < 3:
-        print("Usage: python jason_dependency_extractor.py <source_file> <CMakeLists.txt>")
+        print("Usage: python json_dependency_extractor.py <source_file> <CMakeLists.txt>")
         sys.exit(1)
 
     source_file = sys.argv[1]

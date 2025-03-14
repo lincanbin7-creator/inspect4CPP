@@ -35,7 +35,7 @@ Through static code analysis (SCA), it extracts various types of metadata from C
 - **Output Format**  
   - Consolidate all extracted data into a unified JSON file to ensure compatibility with existing analysis/visualization workflows.
 
-## Main Scripts
+## Main Scripts of Feasibility Study
 - **clang-experiment.py**  
   - Purpose: Parse C++ source code and generate AST output in text format (e.g., `ast_output.txt`).
 - **call_graph.py**  
@@ -69,7 +69,7 @@ Through static code analysis (SCA), it extracts various types of metadata from C
      ```
    - Generate AST (JSON output):
      ```bash
-     python jason_clang_experiment.py <cpp_file>
+     python json_clang_experiment.py <cpp_file>
      ```
    - Generate function call graph:
      ```bash
@@ -81,13 +81,13 @@ Through static code analysis (SCA), it extracts various types of metadata from C
      ```
    - Extended extraction (dependencies, functions, classes, etc. in JSON):
      ```bash
-     python jason_dependencies_extractor.py <source_file> <CMakeLists.txt>
+     python json_dependencies_extractor.py <source_file> <CMakeLists.txt>
      ```
 
 ## Project Outputs
 - **JSON Output**  
-  - **jason_clang_experiment.py**: Produces JSON AST data.  
-  - **jason_dependencies_extractor.py**: Produces JSON with dependencies, functions, classes, etc.
+  - **json_clang_experiment.py**: Produces JSON AST data.  
+  - **json_dependencies_extractor.py**: Produces JSON with dependencies, functions, classes, etc.
 - **Text and Image Output**  
   - **clang-experiment.py**: Outputs `ast_output.txt` (or similar).  
   - **call_graph.py**: Produces `call_graph.json` and a visualization image `call_graph.png`.  
