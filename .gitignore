@@ -2,4 +2,6 @@
 .venv
 
 # Test cache
+inspect4cpp/__pycache__/
+inspect4cpp/analyzers/__pycache__/
 tests/__pycache__/
