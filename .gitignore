@@ -4,4 +4,5 @@
 # Test cache
 inspect4cpp/__pycache__/
 inspect4cpp/analyzers/__pycache__/
+inspect4cpp/core/__pycache__/
 tests/__pycache__/
