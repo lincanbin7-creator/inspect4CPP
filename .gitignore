@@ -1,3 +1,5 @@
 .DS_Store
 .venv
-__pychache__
+
+# Test cache
+tests/__pycache__/
