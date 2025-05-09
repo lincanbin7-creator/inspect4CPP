@@ -1,4 +1,11 @@
+# src/inspect4cpp/cli.py
+import os
+import sys
 import argparse
+
+# Add project root to PYTHONPATH dynamically
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
 from inspect4cpp.core.code_inspection import CodeInspection
 
 def main():
