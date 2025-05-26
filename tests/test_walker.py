@@ -3,7 +3,7 @@ import pytest
 from clang.cindex import CursorKind
 from inspect4cpp.analyzers.ast_parser import parse_cpp_file
 from inspect4cpp.analyzers.walker import walk
-
+from inspect4cpp.analyzers.walker import extract_function_signatures
 
 def test_walker_traverses_ast(tmp_path):
     cpp_code = """
@@ -54,3 +54,15 @@ def test_walker_depth_limit(tmp_path):
 
     max_depth_visited = max(d for d, _, _ in visited)
     assert max_depth_visited <= 1
+
+def test_extract_function_signatures(tmp_path):
+    code = "int add(int a, int b) { return a + b; }"
+    cpp_file = tmp_path / "sample.cpp"
+    cpp_file.write_text(code)
+
+    tu = parse_cpp_file(str(cpp_file))
+    funcs = extract_function_signatures(tu.cursor)
+
+    assert len(funcs) == 1
+    assert funcs[0]["name"] == "add"
+    assert funcs[0]["args"] == ["a", "b"]
