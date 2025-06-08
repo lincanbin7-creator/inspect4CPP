@@ -2,6 +2,7 @@ import os
 import platform
 import clang.cindex
 import ctypes.util
+import time
 
 def get_libclang_path():
     """
@@ -138,6 +139,86 @@ def parse_cpp_file(filepath, clang_args=None, check_only=False, verbose=False, s
         "diagnostics": diagnostics,
         "filepath": filepath
     }
+    
+def parse_multiple_cpp_files(
+    filepaths,
+    clang_args=None,
+    check_only=False,
+    verbose=False,
+    show_ast=False,
+    output=None
+):
+    """
+    Parses multiple C++ source files and returns their parsing results.
+
+    Args:
+        filepaths (list[str]): List of C++ source file paths.
+        clang_args (list[str], optional): Shared Clang arguments for all files.
+        check_only (bool): If True, only checks if parsing succeeds.
+        verbose (bool): If True, prints diagnostics for each file.
+        show_ast (bool): If True, prints the AST structure of each file.
+        output (file-like, optional): If provided, output is also written there.
+
+    Returns:
+        dict[str, dict]: Mapping of file path → parse result (same structure as parse_cpp_file)
+    """
+    results = {}
+    total_files = len(filepaths)
+    success_count = 0
+    failure_count = 0
+    start_time = time.time()
+
+    for idx, path in enumerate(filepaths, start=1):
+        header = f"[{idx}/{total_files}] Parsing {path}"
+        print("\n" + header)
+        if output:
+            output.write(header + "\n")
+
+        try:
+            result = parse_cpp_file(
+                filepath=path,
+                clang_args=clang_args,
+                check_only=check_only,
+                verbose=verbose,
+                show_ast=show_ast
+            )
+        except Exception as e:
+            result = {
+                "success": False,
+                "tu": None,
+                "diagnostics": [f"Exception: {type(e).__name__}: {e}"],
+                "filepath": path
+            }
+
+        results[path] = result
+
+        # Logging summary line
+        status = "Success" if result["success"] else "Failed"
+        print(f"→ {status}")
+        if output:
+            output.write(f"→ {status}\n")
+
+        if result["success"]:
+            success_count += 1
+        else:
+            failure_count += 1
+
+    end_time = time.time()
+    duration = round(end_time - start_time, 2)
+
+    summary = (
+        f"\n=== Summary ===\n"
+        f"Total files: {total_files}\n"
+        f"Successes  : {success_count}\n"
+        f"Failures   : {failure_count}\n"
+        f"Elapsed time: {duration} seconds"
+    )
+
+    print(summary)
+    if output:
+        output.write(summary + "\n")
+
+    return results
 
 def print_ast(cursor, indent=0, max_depth=None, filter_kinds=None, output=None):
     """
