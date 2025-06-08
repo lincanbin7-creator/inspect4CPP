@@ -8,10 +8,11 @@ This script allows users to:
 - Optionally print diagnostics (warnings/errors)
 - Optionally print AST (Abstract Syntax Tree) structure
 - Filter AST output by type or maximum depth
+- Save results to a file with --output
 
 Example usage:
     python cli.py main.cpp --verbose --show-ast --max-depth 3 --functions-only
-    python cli.py ./src/ --show-ast --verbose
+    python cli.py ./src/ --show-ast --verbose --output result.txt
 """
 
 import argparse
@@ -37,7 +38,6 @@ def main():
         description="C++ AST Parser powered by libclang"
     )
 
-    # Accept a path to a file or directory
     parser.add_argument(
         "path",
         help="Path to a C++ file or a directory containing .cpp files"
@@ -68,6 +68,13 @@ def main():
         help="Only print function declarations from the AST"
     )
 
+    parser.add_argument(
+        "--output",
+        type=str,
+        default=None,
+        help="Path to save the output (diagnostics and AST)"
+    )
+
     args = parser.parse_args()
 
     try:
@@ -76,43 +83,60 @@ def main():
         print(f"[ERROR] {e}")
         return
 
-    # Filter AST kinds if requested
+    # Open output file if requested
+    output_file = open(args.output, "w", encoding="utf-8") if args.output else None
+
     filter_kinds = {CursorKind.FUNCTION_DECL} if args.functions_only else None
 
-    # If just one file, use parse_cpp_file() and preserve old output style
     if len(filepaths) == 1:
         filepath = filepaths[0]
         print(f"Parsing single file: {filepath}")
+        if output_file:
+            output_file.write(f"Parsing single file: {filepath}\n")
+
         result = parse_cpp_file(
             filepath,
             verbose=args.verbose,
-            show_ast=False  # AST printed below if needed
+            show_ast=False,
+            output=output_file
         )
 
         print("\n=== Parse Result ===")
         print(f"File: {filepath}")
         print("Status: Success" if result["success"] else "Failed")
+        if output_file:
+            output_file.write("\n=== Parse Result ===\n")
+            output_file.write(f"File: {filepath}\n")
+            output_file.write(f"Status: {'Success' if result['success'] else 'Failed'}\n")
 
         if not result["success"]:
             print("\nDiagnostics:")
             for d in result["diagnostics"]:
                 print(" -", d)
+                if output_file:
+                    output_file.write(" - " + d + "\n")
 
         if args.show_ast and result["tu"]:
             print("\n=== AST ===")
+            if output_file:
+                output_file.write("\n=== AST ===\n")
             print_ast(
                 result["tu"].cursor,
                 max_depth=args.max_depth,
-                filter_kinds=filter_kinds
+                filter_kinds=filter_kinds,
+                output=output_file
             )
     else:
-        # Multiple files → batch parsing
         parse_multiple_cpp_files(
             filepaths=filepaths,
             verbose=args.verbose,
             show_ast=args.show_ast,
-            clang_args=["-std=c++17"]
+            clang_args=["-std=c++17"],
+            output=output_file
         )
+
+    if output_file:
+        output_file.close()
 
 
 if __name__ == "__main__":
