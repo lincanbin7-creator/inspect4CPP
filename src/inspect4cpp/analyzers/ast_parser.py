@@ -79,24 +79,91 @@ def guess_libclang_path():
 libclang_path = get_libclang_path()
 clang.cindex.Config.set_library_file(libclang_path)
 
-def parse_cpp_file(filepath, clang_args=None):
+def parse_cpp_file(filepath, clang_args=None, check_only=False, verbose=False, show_ast=False):
     """
-    Parses a C++ file and returns its TranslationUnit (AST root).
+    Parses a C++ source file and optionally returns AST and diagnostics.
+
+    Args:
+        filepath (str): Path to the C++ file.
+        clang_args (list[str], optional): Compilation arguments like -std, -I.
+        check_only (bool): If True, only checks if parsing succeeds.
+        verbose (bool): If True, prints diagnostics if any.
+        show_ast (bool): If True, prints the AST structure.
+
+    Returns:
+        dict: {
+            "success": bool,
+            "tu": TranslationUnit or None,
+            "diagnostics": list[str],
+            "filepath": str
+        }
     """
+    if not os.path.exists(filepath):
+        raise FileNotFoundError(f"File not found: {filepath}")
+
     index = clang.cindex.Index.create()
     clang_args = clang_args or ['-std=c++17']
 
     try:
         tu = index.parse(filepath, args=clang_args)
-        return tu
     except clang.cindex.TranslationUnitLoadError as e:
-        raise RuntimeError(f"Failed to parse {filepath}. Check compile flags. Error: {e}")
+        return {
+            "success": False,
+            "tu": None,
+            "diagnostics": [str(e)],
+            "filepath": filepath
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "tu": None,
+            "diagnostics": [f"Unexpected error: {e}"],
+            "filepath": filepath
+        }
 
+    diagnostics = [str(d) for d in tu.diagnostics if d.severity >= 2]
 
-def print_ast(cursor, indent=0):
+    if verbose and diagnostics:
+        print(f"[Diagnostics] {filepath}:")
+        for d in diagnostics:
+            print(" -", d)
+
+    if show_ast:
+        print(f"[AST] {filepath}:")
+        print_ast(tu.cursor)
+
+    return {
+        "success": len(diagnostics) == 0,
+        "tu": tu,
+        "diagnostics": diagnostics,
+        "filepath": filepath
+    }
+
+def print_ast(cursor, indent=0, max_depth=None, filter_kinds=None, output=None):
     """
-    Debug tool: prints the AST structure.
+    Recursively prints the AST structure from a given Clang cursor.
+
+    Args:
+        cursor (clang.cindex.Cursor): The root AST node.
+        indent (int): Current indentation level.
+        max_depth (int, optional): Maximum depth to print.
+        filter_kinds (set, optional): Set of CursorKind to include.
+        output (file or None): If set, writes to file; else prints to stdout.
     """
-    print('  ' * indent + f'{cursor.kind.name}: {cursor.spelling}')
+    if max_depth is not None and indent > max_depth:
+        return
+
+    if filter_kinds and cursor.kind not in filter_kinds:
+        return
+
+    location = cursor.location
+    loc_str = f" [{location.file}:{location.line}]" if location.file else ""
+    line = '  ' * indent + f"[{cursor.kind.name}] {cursor.spelling or '<anonymous>'}{loc_str}"
+
+    if output:
+        output.write(line + '\n')
+    else:
+        print(line)
+
     for child in cursor.get_children():
-        print_ast(child, indent + 1)
+        print_ast(child, indent + 1, max_depth, filter_kinds, output)
