@@ -80,7 +80,7 @@ def guess_libclang_path():
 libclang_path = get_libclang_path()
 clang.cindex.Config.set_library_file(libclang_path)
 
-def parse_cpp_file(filepath, clang_args=None, check_only=False, verbose=False, show_ast=False):
+def parse_cpp_file(filepath, clang_args=None, check_only=False, verbose=False, show_ast=False, output=None):
     """
     Parses a C++ source file and optionally returns AST and diagnostics.
 
@@ -90,6 +90,7 @@ def parse_cpp_file(filepath, clang_args=None, check_only=False, verbose=False, s
         check_only (bool): If True, only checks if parsing succeeds.
         verbose (bool): If True, prints diagnostics if any.
         show_ast (bool): If True, prints the AST structure.
+        output (file-like, optional): If provided, write output here in addition to stdout.
 
     Returns:
         dict: {
@@ -125,13 +126,22 @@ def parse_cpp_file(filepath, clang_args=None, check_only=False, verbose=False, s
     diagnostics = [str(d) for d in tu.diagnostics if d.severity >= 2]
 
     if verbose and diagnostics:
-        print(f"[Diagnostics] {filepath}:")
+        diag_header = f"[Diagnostics] {filepath}:"
+        print(diag_header)
+        if output:
+            output.write(diag_header + "\n")
         for d in diagnostics:
-            print(" -", d)
+            line = " - " + str(d)
+            print(line)
+            if output:
+                output.write(line + "\n")
 
     if show_ast:
-        print(f"[AST] {filepath}:")
-        print_ast(tu.cursor)
+        ast_header = f"[AST] {filepath}:"
+        print(ast_header)
+        if output:
+            output.write(ast_header + "\n")
+        print_ast(tu.cursor, output=output)
 
     return {
         "success": len(diagnostics) == 0,
