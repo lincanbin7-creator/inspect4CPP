@@ -248,3 +248,45 @@ def print_ast(cursor, indent=0, max_depth=None, filter_kinds=None, output=None):
 
     for child in cursor.get_children():
         print_ast(child, indent + 1, max_depth, filter_kinds, output)
+        
+def collect_cpp_files(path, recursive=True, extensions=None):
+    """
+    Collects C++ source files from a given file or directory path.
+
+    Args:
+        path (str): A file or directory path to search.
+        recursive (bool): If True, recursively walk subdirectories.
+        extensions (list[str], optional): File extensions to match (default: common C++ extensions).
+
+    Returns:
+        list[str]: A sorted list of C++ source file paths.
+
+    Raises:
+        ValueError: If path is invalid or no matching files are found.
+    """
+    extensions = extensions or ['.cpp', '.cc', '.cxx', '.C']
+    cpp_files = []
+
+    if os.path.isfile(path):
+        if any(path.endswith(ext) for ext in extensions):
+            return [os.path.abspath(path)]
+        else:
+            raise ValueError(f"File '{path}' does not match C++ extensions: {extensions}")
+
+    elif os.path.isdir(path):
+        walker = os.walk(path)
+        for root, dirs, files in walker:
+            # Skip hidden directories like .git or .cache
+            dirs[:] = [d for d in dirs if not d.startswith('.')] if recursive else []
+            for f in files:
+                if any(f.endswith(ext) for ext in extensions):
+                    full_path = os.path.abspath(os.path.join(root, f))
+                    cpp_files.append(full_path)
+
+        if not cpp_files:
+            raise ValueError(f"No C++ source files found in directory: {path}")
+
+        return sorted(cpp_files)
+
+    else:
+        raise ValueError(f"Path does not exist or is not valid: {path}")
