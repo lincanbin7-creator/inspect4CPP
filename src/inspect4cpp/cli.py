@@ -12,6 +12,7 @@ This script allows users to:
 - Extract detailed function-level information
 - Extract class definitions
 - Extract dependencies (function calls, includes, etc.)
+- Build a call graph of function invocations
 - Save results to a file with --output
 
 Example usage:
@@ -20,6 +21,7 @@ Example usage:
     python cli.py main.cpp --extract-functions --output functions.json
     python cli.py file.cpp --extract-dependencies --output deps.json
     python cli.py file.cpp --extract-classes --output classes.json
+    python cli.py file.cpp --call-graph --output call_graph.json
 """
 
 import argparse
@@ -35,7 +37,8 @@ from analyzers.ast_parser import (
 )
 from analyzers.function_extractor import extract_functions
 from analyzers.dependencies_extractor import extract_dependencies
-from analyzers.class_extractor import extract_classes  # 新增导入
+from analyzers.class_extractor import extract_classes
+from analyzers.call_graph import build_call_graph
 
 
 def main():
@@ -43,8 +46,16 @@ def main():
     Entry point for the CLI tool.
 
     Parses command-line arguments and runs the C++ AST parser accordingly.
-    Supports diagnostic output, AST printing, metadata extraction, and function filtering.
+    Supports:
+    - diagnostic output,
+    - AST printing,
+    - metadata extraction (functions, structs, globals, etc.),
+    - function-level analysis,
+    - class extraction,
+    - dependency extraction,
+    - and call graph generation.
     """
+
     parser = argparse.ArgumentParser(
         description="C++ AST Parser powered by libclang"
     )
@@ -104,6 +115,12 @@ def main():
     )
 
     parser.add_argument(
+        "--call-graph",
+        action="store_true",
+        help="Build function call graph from the AST"
+    )
+
+    parser.add_argument(
         "--output",
         type=str,
         default=None,
@@ -125,6 +142,7 @@ def main():
     function_results = {}
     class_results = {}
     dependency_results = {}
+    call_graph_results = {}
 
     if len(filepaths) == 1:
         filepath = filepaths[0]
@@ -181,6 +199,10 @@ def main():
             dependencies = extract_dependencies(result["tu"].cursor, file_path=filepath)
             dependency_results[filepath] = dependencies
 
+        if args.call_graph and result["tu"]:
+            graph = build_call_graph(result["tu"].cursor, file_path=filepath)
+            call_graph_results[filepath] = graph
+
     else:
         for filepath in filepaths:
             print(f"\nParsing file: {filepath}")
@@ -210,7 +232,11 @@ def main():
                 dependencies = extract_dependencies(result["tu"].cursor, file_path=filepath)
                 dependency_results[filepath] = dependencies
 
-    if args.extract_metadata or args.extract_functions or args.extract_classes or args.extract_dependencies:
+            if args.call_graph and result["tu"]:
+                graph = build_call_graph(result["tu"].cursor, file_path=filepath)
+                call_graph_results[filepath] = graph
+
+    if args.extract_metadata or args.extract_functions or args.extract_classes or args.extract_dependencies or args.call_graph:
         combined_output = {}
         if metadata_results:
             combined_output["metadata"] = metadata_results
@@ -220,6 +246,8 @@ def main():
             combined_output["classes"] = class_results
         if dependency_results:
             combined_output["dependencies"] = dependency_results
+        if call_graph_results:
+            combined_output["call_graph"] = call_graph_results
 
         json_output = json.dumps(combined_output, indent=2)
         if output_file:
