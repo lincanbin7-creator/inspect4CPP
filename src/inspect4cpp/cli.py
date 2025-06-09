@@ -9,11 +9,13 @@ This script allows users to:
 - Optionally print AST (Abstract Syntax Tree) structure
 - Filter AST output by type or maximum depth
 - Extract metadata (e.g. function declarations)
+- Extract detailed function-level information
 - Save results to a file with --output
 
 Example usage:
     python cli.py main.cpp --verbose --show-ast --max-depth 3 --functions-only
     python cli.py ./src/ --show-ast --verbose --extract-metadata --output metadata.json
+    python cli.py main.cpp --extract-functions --output functions.json
 """
 
 import argparse
@@ -27,6 +29,7 @@ from analyzers.ast_parser import (
     collect_cpp_files,
     extract_metadata_from_ast
 )
+from analyzers.function_extractor import extract_functions  # 新增导入
 
 
 def main():
@@ -77,6 +80,12 @@ def main():
     )
 
     parser.add_argument(
+        "--extract-functions",
+        action="store_true",
+        help="Extract detailed function-level metadata from the AST"
+    )
+
+    parser.add_argument(
         "--output",
         type=str,
         default=None,
@@ -95,6 +104,7 @@ def main():
     filter_kinds = {CursorKind.FUNCTION_DECL} if args.functions_only else None
 
     metadata_results = {}
+    function_results = {}
 
     if len(filepaths) == 1:
         filepath = filepaths[0]
@@ -139,6 +149,10 @@ def main():
             metadata = extract_metadata_from_ast(result["tu"].cursor)
             metadata_results[filepath] = metadata
 
+        if args.extract_functions and result["tu"]:
+            functions = extract_functions(result["tu"].cursor, file_path=filepath)
+            function_results[filepath] = functions
+
     else:
         for filepath in filepaths:
             print(f"\nParsing file: {filepath}")
@@ -156,13 +170,23 @@ def main():
                 metadata = extract_metadata_from_ast(result["tu"].cursor)
                 metadata_results[filepath] = metadata
 
-    if args.extract_metadata:
-        json_output = json.dumps(metadata_results, indent=2)
+            if args.extract_functions and result["tu"]:
+                functions = extract_functions(result["tu"].cursor, file_path=filepath)
+                function_results[filepath] = functions
+
+    if args.extract_metadata or args.extract_functions:
+        combined_output = {}
+        if metadata_results:
+            combined_output["metadata"] = metadata_results
+        if function_results:
+            combined_output["functions"] = function_results
+
+        json_output = json.dumps(combined_output, indent=2)
         if output_file:
             output_file.write(json_output + "\n")
-            print(f"[INFO] Metadata written to {args.output}")
+            print(f"[INFO] Output written to {args.output}")
         else:
-            print("\n=== Extracted Metadata ===")
+            print("\n=== Extracted Output ===")
             print(json_output)
 
     if output_file:
