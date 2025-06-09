@@ -135,7 +135,7 @@ def main():
                 output=output_file
             )
 
-        if args.extract_metadata and result["success"] and result["tu"]:
+        if args.extract_metadata and result["tu"]:
             metadata = extract_metadata_from_ast(result["tu"].cursor)
             metadata_results[filepath] = metadata
 
@@ -152,7 +152,7 @@ def main():
                 output=output_file
             )
 
-            if args.extract_metadata and result["success"] and result["tu"]:
+            if args.extract_metadata and result["tu"]:
                 metadata = extract_metadata_from_ast(result["tu"].cursor)
                 metadata_results[filepath] = metadata
 
