@@ -306,19 +306,28 @@ def extract_metadata_from_ast(cursor):
     Extracts structured metadata from a Clang AST root cursor.
 
     Supported elements:
-    - Global functions (name, parameters, location, doc)
-    - Structs (name, member variables, doc)
-    - Classes (name, methods, members, access specifiers, doc)
-    - Global variables (name, type, location, doc)
+    - Global functions:
+        - name, parameters, location, optional documentation
+    - Structs:
+        - name, member fields (name, type, location, optional documentation), location, optional documentation
+    - Classes:
+        - name, methods (name, parameters, return type, access, location, optional documentation),
+          member fields (name, type, access, location, optional documentation),
+          location, optional documentation
+    - Global variables:
+        - name, type, location, optional documentation
+    - Enums:
+        - name, enumerators (name, value, location), location, optional documentation
 
     Returns:
-        dict: A dictionary with keys: functions, structs, classes, globals.
+        dict: A dictionary with keys: functions, structs, classes, globals, enums.
     """
     metadata = {
         "functions": [],
         "structs": [],
         "classes": [],
-        "globals": []
+        "globals": [],
+        "enums": []
     }
 
     def get_doc(node):
@@ -428,6 +437,24 @@ def extract_metadata_from_ast(cursor):
             if doc:
                 var["doc"] = doc
             metadata["globals"].append(var)
+        
+        # Enum
+        elif kind == clang.cindex.CursorKind.ENUM_DECL and spelling:
+            enum = {
+                "name": spelling,
+                "location": location_str,
+                "constants": []
+            }
+            if doc:
+                enum["doc"] = doc
+            for child in node.get_children():
+                if child.kind == clang.cindex.CursorKind.ENUM_CONSTANT_DECL:
+                    enum["constants"].append({
+                        "name": child.spelling,
+                        "value": child.enum_value,
+                        "location": f"{child.location.file}:{child.location.line}"
+                    })
+            metadata.setdefault("enums", []).append(enum)
 
         # Recursive descent
         for child in node.get_children():
