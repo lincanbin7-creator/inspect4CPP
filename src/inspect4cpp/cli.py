@@ -8,21 +8,24 @@ This script allows users to:
 - Optionally print diagnostics (warnings/errors)
 - Optionally print AST (Abstract Syntax Tree) structure
 - Filter AST output by type or maximum depth
+- Extract metadata (e.g. function declarations)
 - Save results to a file with --output
 
 Example usage:
     python cli.py main.cpp --verbose --show-ast --max-depth 3 --functions-only
-    python cli.py ./src/ --show-ast --verbose --output result.txt
+    python cli.py ./src/ --show-ast --verbose --extract-metadata --output metadata.json
 """
 
 import argparse
 import os
+import json
 from clang.cindex import CursorKind
 from analyzers.ast_parser import (
     parse_cpp_file,
     parse_multiple_cpp_files,
     print_ast,
-    collect_cpp_files
+    collect_cpp_files,
+    extract_metadata_from_ast  # 新增引入
 )
 
 
@@ -31,8 +34,7 @@ def main():
     Entry point for the CLI tool.
 
     Parses command-line arguments and runs the C++ AST parser accordingly.
-    Supports diagnostic output, AST printing, and function-level filtering.
-    Handles both single-file and directory input.
+    Supports diagnostic output, AST printing, metadata extraction, and function filtering.
     """
     parser = argparse.ArgumentParser(
         description="C++ AST Parser powered by libclang"
@@ -69,10 +71,16 @@ def main():
     )
 
     parser.add_argument(
+        "--extract-metadata",
+        action="store_true",
+        help="Extract structured metadata (functions, structs, etc.) from the AST"
+    )
+
+    parser.add_argument(
         "--output",
         type=str,
         default=None,
-        help="Path to save the output (diagnostics and AST)"
+        help="Path to save the output (diagnostics, AST or metadata)"
     )
 
     args = parser.parse_args()
@@ -83,10 +91,10 @@ def main():
         print(f"[ERROR] {e}")
         return
 
-    # Open output file if requested
     output_file = open(args.output, "w", encoding="utf-8") if args.output else None
-
     filter_kinds = {CursorKind.FUNCTION_DECL} if args.functions_only else None
+
+    metadata_results = {}
 
     if len(filepaths) == 1:
         filepath = filepaths[0]
@@ -126,14 +134,36 @@ def main():
                 filter_kinds=filter_kinds,
                 output=output_file
             )
+
+        if args.extract_metadata and result["success"] and result["tu"]:
+            metadata = extract_metadata_from_ast(result["tu"].cursor)
+            metadata_results[filepath] = metadata
+
     else:
-        parse_multiple_cpp_files(
-            filepaths=filepaths,
-            verbose=args.verbose,
-            show_ast=args.show_ast,
-            clang_args=["-std=c++17"],
-            output=output_file
-        )
+        for filepath in filepaths:
+            print(f"\nParsing file: {filepath}")
+            if output_file:
+                output_file.write(f"\nParsing file: {filepath}\n")
+
+            result = parse_cpp_file(
+                filepath,
+                verbose=args.verbose,
+                show_ast=args.show_ast,
+                output=output_file
+            )
+
+            if args.extract_metadata and result["success"] and result["tu"]:
+                metadata = extract_metadata_from_ast(result["tu"].cursor)
+                metadata_results[filepath] = metadata
+
+    if args.extract_metadata:
+        json_output = json.dumps(metadata_results, indent=2)
+        if output_file:
+            output_file.write(json_output + "\n")
+            print(f"[INFO] Metadata written to {args.output}")
+        else:
+            print("\n=== Extracted Metadata ===")
+            print(json_output)
 
     if output_file:
         output_file.close()
