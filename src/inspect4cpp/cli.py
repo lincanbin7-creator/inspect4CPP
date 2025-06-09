@@ -25,7 +25,7 @@ from analyzers.ast_parser import (
     parse_multiple_cpp_files,
     print_ast,
     collect_cpp_files,
-    extract_metadata_from_ast  # 新增引入
+    extract_metadata_from_ast
 )
 
 
