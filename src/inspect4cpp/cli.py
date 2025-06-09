@@ -10,6 +10,7 @@ This script allows users to:
 - Filter AST output by type or maximum depth
 - Extract metadata (e.g. function declarations)
 - Extract detailed function-level information
+- Extract class definitions
 - Extract dependencies (function calls, includes, etc.)
 - Save results to a file with --output
 
@@ -18,6 +19,7 @@ Example usage:
     python cli.py ./src/ --show-ast --verbose --extract-metadata --output metadata.json
     python cli.py main.cpp --extract-functions --output functions.json
     python cli.py file.cpp --extract-dependencies --output deps.json
+    python cli.py file.cpp --extract-classes --output classes.json
 """
 
 import argparse
@@ -31,8 +33,9 @@ from analyzers.ast_parser import (
     collect_cpp_files,
     extract_metadata_from_ast
 )
-from analyzers.function_extractor import extract_functions  # 新增导入
-from analyzers.dependencies_extractor import extract_dependencies  # 新增导入
+from analyzers.function_extractor import extract_functions
+from analyzers.dependencies_extractor import extract_dependencies
+from analyzers.class_extractor import extract_classes  # 新增导入
 
 
 def main():
@@ -89,6 +92,12 @@ def main():
     )
 
     parser.add_argument(
+        "--extract-classes",
+        action="store_true",
+        help="Extract class definitions and related metadata from the AST"
+    )
+
+    parser.add_argument(
         "--extract-dependencies",
         action="store_true",
         help="Extract structural dependencies (calls, includes, etc.) from the AST"
@@ -114,6 +123,7 @@ def main():
 
     metadata_results = {}
     function_results = {}
+    class_results = {}
     dependency_results = {}
 
     if len(filepaths) == 1:
@@ -163,6 +173,10 @@ def main():
             functions = extract_functions(result["tu"].cursor, file_path=filepath)
             function_results[filepath] = functions
 
+        if args.extract_classes and result["tu"]:
+            classes = extract_classes(result["tu"].cursor)
+            class_results[filepath] = classes
+
         if args.extract_dependencies and result["tu"]:
             dependencies = extract_dependencies(result["tu"].cursor, file_path=filepath)
             dependency_results[filepath] = dependencies
@@ -188,16 +202,22 @@ def main():
                 functions = extract_functions(result["tu"].cursor, file_path=filepath)
                 function_results[filepath] = functions
 
+            if args.extract_classes and result["tu"]:
+                classes = extract_classes(result["tu"].cursor)
+                class_results[filepath] = classes
+
             if args.extract_dependencies and result["tu"]:
                 dependencies = extract_dependencies(result["tu"].cursor, file_path=filepath)
                 dependency_results[filepath] = dependencies
 
-    if args.extract_metadata or args.extract_functions or args.extract_dependencies:
+    if args.extract_metadata or args.extract_functions or args.extract_classes or args.extract_dependencies:
         combined_output = {}
         if metadata_results:
             combined_output["metadata"] = metadata_results
         if function_results:
             combined_output["functions"] = function_results
+        if class_results:
+            combined_output["classes"] = class_results
         if dependency_results:
             combined_output["dependencies"] = dependency_results
 
