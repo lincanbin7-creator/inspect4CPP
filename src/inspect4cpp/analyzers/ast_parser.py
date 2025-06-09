@@ -300,3 +300,138 @@ def collect_cpp_files(path, recursive=True, extensions=None):
 
     else:
         raise ValueError(f"Path does not exist or is not valid: {path}")
+
+def extract_metadata_from_ast(cursor):
+    """
+    Extracts structured metadata from a Clang AST root cursor.
+
+    Supported elements:
+    - Global functions (name, parameters, location, doc)
+    - Structs (name, member variables, doc)
+    - Classes (name, methods, members, access specifiers, doc)
+    - Global variables (name, type, location, doc)
+
+    Returns:
+        dict: A dictionary with keys: functions, structs, classes, globals.
+    """
+    metadata = {
+        "functions": [],
+        "structs": [],
+        "classes": [],
+        "globals": []
+    }
+
+    def get_doc(node):
+        """
+        Helper to extract raw comment string from a node (if any).
+        Returns:
+            str or None
+        """
+        raw = node.raw_comment
+        if raw:
+            return raw.strip().replace('\r\n', '\n')
+        return None
+
+    def visit(node, parent_kind=None):
+        """
+        Recursively visit AST nodes and collect relevant metadata.
+
+        Args:
+            node (clang.cindex.Cursor): AST node to inspect
+            parent_kind (clang.cindex.CursorKind or None): Parent node kind
+        """
+        kind = node.kind
+        spelling = node.spelling
+        location = node.location
+        location_str = f"{location.file}:{location.line}" if location.file else "unknown"
+        doc = get_doc(node)  # Extract docstring if present
+
+        # Function
+        if kind == clang.cindex.CursorKind.FUNCTION_DECL:
+            func = {
+                "name": spelling,
+                "parameters": [p.spelling for p in node.get_arguments()],
+                "location": location_str
+            }
+            if doc:
+                func["doc"] = doc
+            metadata["functions"].append(func)
+
+        # Struct
+        elif kind == clang.cindex.CursorKind.STRUCT_DECL and spelling:
+            struct = {
+                "name": spelling,
+                "members": [],
+                "location": location_str
+            }
+            if doc:
+                struct["doc"] = doc
+            # Traverse fields of the struct
+            for child in node.get_children():
+                if child.kind == clang.cindex.CursorKind.FIELD_DECL:
+                    field = {
+                        "name": child.spelling,
+                        "type": child.type.spelling,
+                        "location": f"{child.location.file}:{child.location.line}"
+                    }
+                    comment = get_doc(child)
+                    if comment:
+                        field["doc"] = comment
+                    struct["members"].append(field)
+            metadata["structs"].append(struct)
+
+        # Class
+        elif kind == clang.cindex.CursorKind.CLASS_DECL and spelling:
+            cls = {
+                "name": spelling,
+                "methods": [],
+                "members": [],
+                "location": location_str
+            }
+            if doc:
+                cls["doc"] = doc
+            for child in node.get_children():
+                # Class Method
+                if child.kind == clang.cindex.CursorKind.CXX_METHOD:
+                    method = {
+                        "name": child.spelling,
+                        "parameters": [p.spelling for p in child.get_arguments()],
+                        "return_type": child.result_type.spelling,
+                        "access": str(child.access_specifier),
+                        "location": f"{child.location.file}:{child.location.line}"
+                    }
+                    comment = get_doc(child)
+                    if comment:
+                        method["doc"] = comment
+                    cls["methods"].append(method)
+                # Class Member Field
+                elif child.kind == clang.cindex.CursorKind.FIELD_DECL:
+                    field = {
+                        "name": child.spelling,
+                        "type": child.type.spelling,
+                        "access": str(child.access_specifier),
+                        "location": f"{child.location.file}:{child.location.line}"
+                    }
+                    comment = get_doc(child)
+                    if comment:
+                        field["doc"] = comment
+                    cls["members"].append(field)
+            metadata["classes"].append(cls)
+
+        # Global Variable
+        elif kind == clang.cindex.CursorKind.VAR_DECL and parent_kind != clang.cindex.CursorKind.CLASS_DECL:
+            var = {
+                "name": spelling,
+                "type": node.type.spelling,
+                "location": location_str
+            }
+            if doc:
+                var["doc"] = doc
+            metadata["globals"].append(var)
+
+        # Recursive descent
+        for child in node.get_children():
+            visit(child, kind)
+
+    visit(cursor)
+    return metadata
