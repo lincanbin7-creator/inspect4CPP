@@ -10,12 +10,14 @@ This script allows users to:
 - Filter AST output by type or maximum depth
 - Extract metadata (e.g. function declarations)
 - Extract detailed function-level information
+- Extract dependencies (function calls, includes, etc.)
 - Save results to a file with --output
 
 Example usage:
     python cli.py main.cpp --verbose --show-ast --max-depth 3 --functions-only
     python cli.py ./src/ --show-ast --verbose --extract-metadata --output metadata.json
     python cli.py main.cpp --extract-functions --output functions.json
+    python cli.py file.cpp --extract-dependencies --output deps.json
 """
 
 import argparse
@@ -30,6 +32,7 @@ from analyzers.ast_parser import (
     extract_metadata_from_ast
 )
 from analyzers.function_extractor import extract_functions  # 新增导入
+from analyzers.dependencies_extractor import extract_dependencies  # 新增导入
 
 
 def main():
@@ -86,6 +89,12 @@ def main():
     )
 
     parser.add_argument(
+        "--extract-dependencies",
+        action="store_true",
+        help="Extract structural dependencies (calls, includes, etc.) from the AST"
+    )
+
+    parser.add_argument(
         "--output",
         type=str,
         default=None,
@@ -105,6 +114,7 @@ def main():
 
     metadata_results = {}
     function_results = {}
+    dependency_results = {}
 
     if len(filepaths) == 1:
         filepath = filepaths[0]
@@ -153,6 +163,10 @@ def main():
             functions = extract_functions(result["tu"].cursor, file_path=filepath)
             function_results[filepath] = functions
 
+        if args.extract_dependencies and result["tu"]:
+            dependencies = extract_dependencies(result["tu"].cursor, file_path=filepath)
+            dependency_results[filepath] = dependencies
+
     else:
         for filepath in filepaths:
             print(f"\nParsing file: {filepath}")
@@ -174,12 +188,18 @@ def main():
                 functions = extract_functions(result["tu"].cursor, file_path=filepath)
                 function_results[filepath] = functions
 
-    if args.extract_metadata or args.extract_functions:
+            if args.extract_dependencies and result["tu"]:
+                dependencies = extract_dependencies(result["tu"].cursor, file_path=filepath)
+                dependency_results[filepath] = dependencies
+
+    if args.extract_metadata or args.extract_functions or args.extract_dependencies:
         combined_output = {}
         if metadata_results:
             combined_output["metadata"] = metadata_results
         if function_results:
             combined_output["functions"] = function_results
+        if dependency_results:
+            combined_output["dependencies"] = dependency_results
 
         json_output = json.dumps(combined_output, indent=2)
         if output_file:
