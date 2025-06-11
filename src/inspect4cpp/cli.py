@@ -135,6 +135,18 @@ def main():
     )
 
     args = parser.parse_args()
+    
+    # === Auto set default output path ===
+    default_output_dir = "outputs"
+    os.makedirs(default_output_dir, exist_ok=True)
+
+    if args.output is None and len(filepaths) == 1:
+        basename = os.path.splitext(os.path.basename(filepaths[0]))[0]
+        args.output = os.path.join(default_output_dir, f"{basename}.json")
+
+    if args.output_html and not os.path.dirname(args.output_html):
+        basename = os.path.splitext(os.path.basename(filepaths[0]))[0]
+        args.output_html = os.path.join(default_output_dir, f"{basename}.html")
 
     try:
         filepaths = collect_cpp_files(args.path)
