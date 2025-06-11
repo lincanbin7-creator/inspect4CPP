@@ -38,7 +38,7 @@ from analyzers.ast_parser import (
 from analyzers.function_extractor import extract_functions
 from analyzers.dependencies_extractor import extract_dependencies
 from analyzers.class_extractor import extract_classes
-from analyzers.call_graph import build_call_graph
+from analyzers.call_graph import build_call_graph, call_graph_to_html
 
 
 def main():
@@ -117,7 +117,7 @@ def main():
     parser.add_argument(
         "--call-graph",
         action="store_true",
-        help="Build function call graph from the AST"
+        help="Generate function call graph from the AST"
     )
 
     parser.add_argument(
@@ -125,6 +125,13 @@ def main():
         type=str,
         default=None,
         help="Path to save the output (diagnostics, AST or metadata)"
+    )
+
+    parser.add_argument(
+        "--output-html",
+        type=str,
+        default=None,
+        help="Path to save the rendered HTML call graph (used with --call-graph)"
     )
 
     args = parser.parse_args()
@@ -202,6 +209,9 @@ def main():
         if args.call_graph and result["tu"]:
             graph = build_call_graph(result["tu"].cursor, file_path=filepath)
             call_graph_results[filepath] = graph
+            if args.output_html:
+                call_graph_to_html(graph, args.output_html)
+                print(f"[INFO] Call graph HTML saved to {args.output_html}")
 
     else:
         for filepath in filepaths:
@@ -235,6 +245,9 @@ def main():
             if args.call_graph and result["tu"]:
                 graph = build_call_graph(result["tu"].cursor, file_path=filepath)
                 call_graph_results[filepath] = graph
+                if args.output_html:
+                    call_graph_to_html(graph, args.output_html)
+                    print(f"[INFO] Call graph HTML saved to {args.output_html}")
 
     if args.extract_metadata or args.extract_functions or args.extract_classes or args.extract_dependencies or args.call_graph:
         combined_output = {}
