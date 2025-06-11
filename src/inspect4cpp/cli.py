@@ -136,23 +136,30 @@ def main():
 
     args = parser.parse_args()
     
-    # === Auto set default output path ===
+    # === Auto set default output paths in "outputs/" directory ===
     default_output_dir = "outputs"
     os.makedirs(default_output_dir, exist_ok=True)
-
-    if args.output is None and len(filepaths) == 1:
-        basename = os.path.splitext(os.path.basename(filepaths[0]))[0]
-        args.output = os.path.join(default_output_dir, f"{basename}.json")
-
-    if args.output_html and not os.path.dirname(args.output_html):
-        basename = os.path.splitext(os.path.basename(filepaths[0]))[0]
-        args.output_html = os.path.join(default_output_dir, f"{basename}.html")
 
     try:
         filepaths = collect_cpp_files(args.path)
     except ValueError as e:
         print(f"[ERROR] {e}")
         return
+
+    # Set default output file if not provided
+    if args.output is None and len(filepaths) == 1:
+        base = os.path.splitext(os.path.basename(filepaths[0]))[0]
+        args.output = os.path.join(default_output_dir, f"{base}.json")
+    elif args.output:
+        args.output = os.path.join(default_output_dir, os.path.basename(args.output))
+
+    # Set default HTML output path
+    if args.call_graph:
+        if args.output_html is None and len(filepaths) == 1:
+            base = os.path.splitext(os.path.basename(filepaths[0]))[0]
+            args.output_html = os.path.join(default_output_dir, f"{base}.html")
+        elif args.output_html:
+            args.output_html = os.path.join(default_output_dir, os.path.basename(args.output_html))
 
     output_file = open(args.output, "w", encoding="utf-8") if args.output else None
     filter_kinds = {CursorKind.FUNCTION_DECL} if args.functions_only else None
