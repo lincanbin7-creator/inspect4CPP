@@ -12,8 +12,7 @@ This script allows users to:
 - Extract detailed function-level information
 - Extract class definitions
 - Extract dependencies (function calls, includes, etc.)
-- Build a call graph of function invocations
-- Save results to a file with --output
+- Save results to a file with --output or render HTML with --output-html
 
 Example usage:
     python cli.py main.cpp --verbose --show-ast --max-depth 3 --functions-only
@@ -21,7 +20,7 @@ Example usage:
     python cli.py main.cpp --extract-functions --output functions.json
     python cli.py file.cpp --extract-dependencies --output deps.json
     python cli.py file.cpp --extract-classes --output classes.json
-    python cli.py file.cpp --call-graph --output call_graph.json
+    python cli.py file.cpp --extract-functions --output out.json --output-html out.html
 """
 
 import argparse
@@ -38,8 +37,7 @@ from analyzers.ast_parser import (
 from analyzers.function_extractor import extract_functions
 from analyzers.dependencies_extractor import extract_dependencies
 from analyzers.class_extractor import extract_classes
-from analyzers.call_graph import build_call_graph, call_graph_to_html
-
+from analyzers.call_graph import json_output_to_html
 
 def main():
     """
@@ -53,7 +51,7 @@ def main():
     - function-level analysis,
     - class extraction,
     - dependency extraction,
-    - and call graph generation.
+    - and HTML rendering of output results.
     """
 
     parser = argparse.ArgumentParser(
@@ -115,12 +113,6 @@ def main():
     )
 
     parser.add_argument(
-        "--call-graph",
-        action="store_true",
-        help="Generate function call graph from the AST"
-    )
-
-    parser.add_argument(
         "--output",
         type=str,
         default=None,
@@ -131,7 +123,7 @@ def main():
         "--output-html",
         type=str,
         default=None,
-        help="Path to save the rendered HTML call graph (used with --call-graph)"
+        help="Path to save the rendered HTML output"
     )
 
     args = parser.parse_args()
@@ -146,7 +138,7 @@ def main():
         print(f"[ERROR] {e}")
         return
 
-    # Set default output file if not provided
+    # Set default JSON output path
     if args.output is None and len(filepaths) == 1:
         base = os.path.splitext(os.path.basename(filepaths[0]))[0]
         args.output = os.path.join(default_output_dir, f"{base}.json")
@@ -154,12 +146,11 @@ def main():
         args.output = os.path.join(default_output_dir, os.path.basename(args.output))
 
     # Set default HTML output path
-    if args.call_graph:
-        if args.output_html is None and len(filepaths) == 1:
-            base = os.path.splitext(os.path.basename(filepaths[0]))[0]
-            args.output_html = os.path.join(default_output_dir, f"{base}.html")
-        elif args.output_html:
-            args.output_html = os.path.join(default_output_dir, os.path.basename(args.output_html))
+    if args.output_html is None and len(filepaths) == 1:
+        base = os.path.splitext(os.path.basename(filepaths[0]))[0]
+        args.output_html = os.path.join(default_output_dir, f"{base}.html")
+    elif args.output_html:
+        args.output_html = os.path.join(default_output_dir, os.path.basename(args.output_html))
 
     output_file = open(args.output, "w", encoding="utf-8") if args.output else None
     filter_kinds = {CursorKind.FUNCTION_DECL} if args.functions_only else None
@@ -168,7 +159,6 @@ def main():
     function_results = {}
     class_results = {}
     dependency_results = {}
-    call_graph_results = {}
 
     if len(filepaths) == 1:
         filepath = filepaths[0]
@@ -225,13 +215,6 @@ def main():
             dependencies = extract_dependencies(result["tu"].cursor, file_path=filepath)
             dependency_results[filepath] = dependencies
 
-        if args.call_graph and result["tu"]:
-            graph = build_call_graph(result["tu"].cursor, file_path=filepath)
-            call_graph_results[filepath] = graph
-            if args.output_html:
-                call_graph_to_html(graph, args.output_html)
-                print(f"[INFO] Call graph HTML saved to {args.output_html}")
-
     else:
         for filepath in filepaths:
             print(f"\nParsing file: {filepath}")
@@ -261,14 +244,7 @@ def main():
                 dependencies = extract_dependencies(result["tu"].cursor, file_path=filepath)
                 dependency_results[filepath] = dependencies
 
-            if args.call_graph and result["tu"]:
-                graph = build_call_graph(result["tu"].cursor, file_path=filepath)
-                call_graph_results[filepath] = graph
-                if args.output_html:
-                    call_graph_to_html(graph, args.output_html)
-                    print(f"[INFO] Call graph HTML saved to {args.output_html}")
-
-    if args.extract_metadata or args.extract_functions or args.extract_classes or args.extract_dependencies or args.call_graph:
+    if args.extract_metadata or args.extract_functions or args.extract_classes or args.extract_dependencies:
         combined_output = {}
         if metadata_results:
             combined_output["metadata"] = metadata_results
@@ -278,8 +254,6 @@ def main():
             combined_output["classes"] = class_results
         if dependency_results:
             combined_output["dependencies"] = dependency_results
-        if call_graph_results:
-            combined_output["call_graph"] = call_graph_results
 
         json_output = json.dumps(combined_output, indent=2)
         if output_file:
@@ -288,6 +262,10 @@ def main():
         else:
             print("\n=== Extracted Output ===")
             print(json_output)
+
+        if args.output_html:
+            json_output_to_html(combined_output, output_path=args.output_html)
+            print(f"[INFO] HTML output saved to {args.output_html}")
 
     if output_file:
         output_file.close()
