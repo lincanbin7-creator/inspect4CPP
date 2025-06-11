@@ -1,29 +1,31 @@
 from clang.cindex import CursorKind
+from json2html import json2html
+import os
+import json
+from typing import Optional
 
-def build_call_graph(cursor, file_path=None):
+def build_call_graph(cursor, file_path: Optional[str] = None):
     """
     Build a function call graph from a given Clang AST cursor.
 
     Args:
         cursor: The Clang AST root cursor.
-        file_path (str, optional): If provided, only include functions defined in this file.
+        file_path (str, optional): If provided, only include functions from this file.
 
     Returns:
-        List[dict]: A list of call relationships with caller, callee, and call site location.
+        dict: A dictionary structured like inspect4py's call graph format.
     """
-    call_graph = []
+    call_graph = {
+        "functions": {},
+        "body": {"local": []}
+    }
 
     def get_location(loc):
-        """Return a string representation of a source location."""
-        if loc and loc.file:
+        if loc.file:
             return f"{loc.file}:{loc.line}"
         return "unknown"
 
     def get_full_function_name(node):
-        """
-        Recursively construct the fully qualified name of a function/method,
-        including namespaces and classes.
-        """
         names = []
         current = node
         while current and current.kind != CursorKind.TRANSLATION_UNIT:
@@ -33,30 +35,44 @@ def build_call_graph(cursor, file_path=None):
         return "::".join(reversed(names))
 
     def visit(node, current_function=None):
-        """
-        Recursively traverse the AST to identify function declarations and call expressions.
-        """
-        # Skip nodes not belonging to the target file (if provided)
-        if node.location and node.location.file:
+        nonlocal call_graph
+
+        if node.kind in [CursorKind.FUNCTION_DECL, CursorKind.CXX_METHOD]:
+            if not node.location.file:
+                return
             if file_path and str(node.location.file) != file_path:
                 return
-
-        if node.kind in {CursorKind.FUNCTION_DECL, CursorKind.CXX_METHOD,
-                         CursorKind.CONSTRUCTOR, CursorKind.DESTRUCTOR}:
             current_function = get_full_function_name(node)
+            if current_function not in call_graph["functions"]:
+                call_graph["functions"][current_function] = {"local": []}
 
         elif node.kind == CursorKind.CALL_EXPR:
-            # Attempt to resolve the callee name; fallback to <unknown> if not available
             callee = get_full_function_name(node.referenced) if node.referenced else "<unknown>"
-            call_graph.append({
-                "caller": current_function or "<unknown>",
-                "callee": callee,
-                "location": get_location(node.location)
-            })
+            if current_function:
+                call_graph["functions"].setdefault(current_function, {"local": []})["local"].append(callee)
+            else:
+                call_graph["body"]["local"].append(callee)
 
-        # Traverse children
         for child in node.get_children():
             visit(child, current_function)
 
     visit(cursor)
     return call_graph
+
+def call_graph_to_html(call_graph_dict, output_path: Optional[str] = None):
+    """
+    Convert call graph JSON to HTML and optionally write to a file.
+
+    Args:
+        call_graph_dict (dict): The call graph as a dictionary.
+        output_path (str, optional): Path to save the HTML file. If None, returns HTML string.
+
+    Returns:
+        str: HTML string if output_path is not specified.
+    """
+    html_content = json2html.convert(json=call_graph_dict)
+    if output_path:
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
+        with open(output_path, "w", encoding="utf-8") as f:
+            f.write(html_content)
+    return html_content
