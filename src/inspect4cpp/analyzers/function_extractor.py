@@ -104,7 +104,6 @@ def extract_functions(cursor, file_path=None):
                 "calls": [],
                 "returns": [],
                 "store_vars_calls": {},
-                "source_code": get_source_code(node)
             }
 
             if func_info["has_body"]:
