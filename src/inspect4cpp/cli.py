@@ -38,6 +38,7 @@ from analyzers.function_extractor import extract_functions
 from analyzers.dependencies_extractor import extract_dependencies
 from analyzers.class_extractor import extract_classes
 from analyzers.call_graph import json_output_to_html
+from analyzers.build_parser import parse_cmake_project
 
 def main():
     """
@@ -111,6 +112,12 @@ def main():
         action="store_true",
         help="Extract structural dependencies (calls, includes, etc.) from the AST"
     )
+    
+    parser.add_argument(
+    "--extract-cmake",
+    type=str,
+    help="Path to a CMake-based C++ project to extract build metadata"
+    )
 
     parser.add_argument(
         "--output",
@@ -128,10 +135,15 @@ def main():
 
     args = parser.parse_args()
     
+    if args.extract_cmake:
+    cmake_result = parse_cmake_project(args.extract_cmake)
+    print(json.dumps(cmake_result, indent=2))
+    return
+    
     # === Auto set default output paths in "outputs/" directory ===
     default_output_dir = "outputs"
     os.makedirs(default_output_dir, exist_ok=True)
-
+    
     try:
         filepaths = collect_cpp_files(args.path)
     except ValueError as e:
@@ -269,7 +281,6 @@ def main():
 
     if output_file:
         output_file.close()
-
 
 if __name__ == "__main__":
     main()
