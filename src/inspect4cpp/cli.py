@@ -12,6 +12,7 @@ This script allows users to:
 - Extract detailed function-level information
 - Extract class definitions
 - Extract dependencies (function calls, includes, etc.)
+- Extract build system metadata from CMakeLists.txt or Makefile
 - Save results to a file with --output or render HTML with --output-html
 
 Example usage:
@@ -21,6 +22,8 @@ Example usage:
     python cli.py file.cpp --extract-dependencies --output deps.json
     python cli.py file.cpp --extract-classes --output classes.json
     python cli.py file.cpp --extract-functions --output out.json --output-html out.html
+    python cli.py --extract-cmake tests/my_project --output cmake.json --output-html cmake.html
+    python cli.py --extract-makefile tests/make_project --output make.json --output-html make.html
 """
 
 import argparse
@@ -38,7 +41,7 @@ from analyzers.function_extractor import extract_functions
 from analyzers.dependencies_extractor import extract_dependencies
 from analyzers.class_extractor import extract_classes
 from analyzers.call_graph import json_output_to_html
-from analyzers.build_parser import parse_cmake_project
+from analyzers.build_parser import parse_cmake_project, parse_makefile_project
 
 def main():
     """
@@ -120,6 +123,12 @@ def main():
     type=str,
     help="Path to a CMake-based C++ project to extract build metadata"
     )
+    
+    parser.add_argument(
+    "--extract-makefile",
+    type=str,
+    help="Path to a Makefile-based C++ project to extract build metadata"
+    )
 
     parser.add_argument(
         "--output",
@@ -153,8 +162,26 @@ def main():
             os.makedirs(os.path.dirname(args.output_html), exist_ok=True)
             json_output_to_html({"cmake_metadata": cmake_result}, output_path=args.output_html)
             print(f"[INFO] Saved HTML to {args.output_html}")
-
         return
+    
+    if args.extract_makefile:
+        make_result = parse_makefile_project(args.extract_makefile)
+        json_output = json.dumps(make_result, indent=2)
+
+        if args.output:
+            os.makedirs(os.path.dirname(args.output), exist_ok=True)
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(json_output + "\n")
+            print(f"[INFO] Saved JSON to {args.output}")
+        else:
+            print(json_output)
+
+        if args.output_html:
+            os.makedirs(os.path.dirname(args.output_html), exist_ok=True)
+            json_output_to_html({"makefile_metadata": make_result}, output_path=args.output_html)
+            print(f"[INFO] Saved HTML to {args.output_html}")
+        return
+
     
     # === Auto set default output paths in "outputs/" directory ===
     default_output_dir = "outputs"
