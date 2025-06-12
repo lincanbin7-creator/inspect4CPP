@@ -139,7 +139,21 @@ def main():
     
     if args.extract_cmake:
         cmake_result = parse_cmake_project(args.extract_cmake)
-        print(json.dumps(cmake_result, indent=2))
+        json_output = json.dumps(cmake_result, indent=2)
+
+        if args.output:
+            os.makedirs(os.path.dirname(args.output), exist_ok=True)
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(json_output + "\n")
+            print(f"[INFO] Saved JSON to {args.output}")
+        else:
+            print(json_output)
+
+        if args.output_html:
+            os.makedirs(os.path.dirname(args.output_html), exist_ok=True)
+            json_output_to_html({"cmake_metadata": cmake_result}, output_path=args.output_html)
+            print(f"[INFO] Saved HTML to {args.output_html}")
+
         return
     
     # === Auto set default output paths in "outputs/" directory ===
