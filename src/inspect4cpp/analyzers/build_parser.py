@@ -66,3 +66,61 @@ def parse_cmake_project(project_dir):
     result["installation"] = "cmake -S . -B build && cmake --build build"
 
     return result
+
+def parse_makefile_project(project_dir):
+    """
+    Parse a C++ project's Makefile to extract build metadata such as build rules and targets.
+
+    Returns:
+        dict: {
+            "type": "package" | "library" | "unknown",
+            "installation": "make",
+            "run": [ "./target" ],
+            "targets": [ "target1", "target2" ],
+            "source_files": [],
+            "warnings": [],
+            "error": None
+        }
+    """
+    makefile_path = os.path.join(project_dir, "Makefile")
+    result = {
+        "type": "unknown",
+        "installation": "make",
+        "run": [],
+        "targets": [],
+        "source_files": [],
+        "warnings": [],
+        "error": None
+    }
+
+    if not os.path.isfile(makefile_path):
+        result["warnings"].append("Makefile not found.")
+        return result
+
+    try:
+        with open(makefile_path, "r", encoding="utf-8") as f:
+            content = f.read()
+    except Exception as e:
+        result["error"] = f"Failed to read Makefile: {str(e)}"
+        return result
+
+    # Naively extract targets: lines like "target: deps"
+    target_lines = re.findall(r"^(\w[\w\-\.]*)\s*:", content, re.MULTILINE)
+    result["targets"] = sorted(set(target_lines))
+
+    # Attempt to find common main binary
+    for tgt in target_lines:
+        if "clean" in tgt.lower() or "all" in tgt.lower():
+            continue
+        if re.search(rf"\b{tgt}\b.*g\+\+|\bgcc\b", content):
+            result["run"].append(f"./{tgt}")
+
+    if result["run"]:
+        result["type"] = "package"
+    elif "lib" in " ".join(target_lines):
+        result["type"] = "library"
+
+    # Extract source files
+    result["source_files"] = re.findall(r"\b([\w\/\.-]+\.(?:cpp|cc|cxx|c))\b", content)
+
+    return result
