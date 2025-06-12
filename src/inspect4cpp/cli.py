@@ -136,9 +136,9 @@ def main():
     args = parser.parse_args()
     
     if args.extract_cmake:
-    cmake_result = parse_cmake_project(args.extract_cmake)
-    print(json.dumps(cmake_result, indent=2))
-    return
+        cmake_result = parse_cmake_project(args.extract_cmake)
+        print(json.dumps(cmake_result, indent=2))
+        return
     
     # === Auto set default output paths in "outputs/" directory ===
     default_output_dir = "outputs"
