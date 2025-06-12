@@ -61,7 +61,9 @@ def main():
 
     parser.add_argument(
         "path",
-        help="Path to a C++ file or a directory containing .cpp files"
+        nargs="?",
+        default=None,
+        help="Optional path to a C++ file or directory (required for AST-based analyses)"
     )
 
     parser.add_argument(
