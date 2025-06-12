@@ -3,60 +3,66 @@ import re
 
 def parse_cmake_project(project_dir):
     """
-    Parse a C++ project's CMakeLists.txt file to extract build metadata,
-    such as project name, build commands, and executable targets.
+    Parse a C++ project's CMakeLists.txt to extract build metadata such as project name,
+    targets, build commands, and source files. Compatible with inspect4py-style output.
 
     Args:
-        project_dir (str): Absolute or relative path to project directory.
+        project_dir (str): Path to the directory containing the CMakeLists.txt file.
 
     Returns:
-        dict: Metadata describing how to build and run the C++ project. Format:
-            {
-                "type": "package" | "library" | "unknown",
-                "installation": "cmake -S . -B build && cmake --build build",
-                "run": [ "./target_name" ],
-                "project_name": "MyProject" (optional)
-            }
+        dict: Build metadata dictionary with keys:
+            - type: "package", "library", or "unknown"
+            - installation: Build command using cmake
+            - run: List of executable targets
+            - project_name: Extracted project name
+            - source_files: List of .cpp/.c files (optional)
+            - warnings: List of warning messages (optional)
+            - error: Error message if parsing failed (optional)
     """
     cmake_file = os.path.join(project_dir, "CMakeLists.txt")
+    result = {
+        "type": "unknown",
+        "installation": "manual",
+        "run": [],
+        "project_name": "UNKNOWN",
+        "source_files": [],
+        "warnings": [],
+        "error": None
+    }
+
     if not os.path.isfile(cmake_file):
-        return {
-            "type": "unknown",
-            "installation": "manual",
-            "run": [],
-        }
+        result["warnings"].append("CMakeLists.txt not found.")
+        return result
 
     try:
         with open(cmake_file, "r", encoding="utf-8") as f:
             content = f.read()
     except Exception as e:
-        return {
-            "type": "unknown",
-            "installation": "manual",
-            "run": [],
-            "error": f"Failed to read CMakeLists.txt: {str(e)}"
-        }
+        result["error"] = f"Failed to read CMakeLists.txt: {str(e)}"
+        return result
 
-    # Try to extract project name (optional)
+    # Extract project name
     project_match = re.search(r"project\s*\(\s*([^\s\)]+)", content, re.IGNORECASE)
-    project_name = project_match.group(1) if project_match else "UNKNOWN"
+    if project_match:
+        result["project_name"] = project_match.group(1)
 
-    # Look for add_executable and add_library calls
-    exe_matches = re.findall(r"add_executable\s*\(\s*([^\s\)]+)", content)
-    lib_matches = re.findall(r"add_library\s*\(\s*([^\s\)]+)", content)
+    # Extract executable and library targets
+    exe_matches = re.findall(r"add_executable\s*\(\s*([^\s\)]+)", content, re.IGNORECASE)
+    lib_matches = re.findall(r"add_library\s*\(\s*([^\s\)]+)", content, re.IGNORECASE)
 
-    run_targets = [f"./{name}" for name in exe_matches]
+    result["run"] = list(sorted(set(f"./{name}" for name in exe_matches)))
 
     if exe_matches:
-        project_type = "package"
+        result["type"] = "package"
     elif lib_matches:
-        project_type = "library"
+        result["type"] = "library"
     else:
-        project_type = "unknown"
+        result["warnings"].append("No add_executable or add_library targets found.")
 
-    return {
-        "type": project_type,
-        "installation": "cmake -S . -B build && cmake --build build",
-        "run": run_targets,
-        "project_name": project_name
-    }
+    # Extract source files used in CMakeLists.txt
+    result["source_files"] = re.findall(r"\b\S+\.(cpp|cxx|cc|c)\b", content, re.IGNORECASE)
+
+    # Set installation command if valid
+    result["installation"] = "cmake -S . -B build && cmake --build build"
+
+    return result
