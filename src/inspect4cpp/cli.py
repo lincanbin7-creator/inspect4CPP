@@ -24,6 +24,7 @@ Example usage:
     python cli.py file.cpp --extract-functions --output out.json --output-html out.html
     python cli.py --extract-cmake tests/my_project --output cmake.json --output-html cmake.html
     python cli.py --extract-makefile tests/make_project --output make.json --output-html make.html
+    python cli.py --extract-dir-tree ./my_project --output tree.json
 """
 
 import argparse
@@ -40,6 +41,7 @@ from analyzers.ast_parser import (
 from analyzers.function_extractor import extract_functions
 from inspect4cpp.analyzers.call_graph_extractor import extract_dependencies
 from analyzers.call_graph_extractor import extract_call_graph
+from analyzers.structure_tree import build_directory_tree
 from analyzers.class_extractor import extract_classes
 from analyzers.call_graph import json_output_to_html
 from analyzers.build_parser import parse_cmake_project, parse_makefile_project
@@ -125,6 +127,12 @@ def main():
     "--extract-call-graph",
     action="store_true",
     help="Extract function call graph (caller → callee) relationships from AST"
+    )
+    
+    parser.add_argument(
+    "--extract-dir-tree",
+    type=str,
+    help="Extract and output the C++ project's directory tree structure from a given root directory"
     )
     
     parser.add_argument(
@@ -219,6 +227,24 @@ def main():
             os.makedirs(os.path.dirname(args.output_html), exist_ok=True)
             json_output_to_html({"docs": docs}, output_path=args.output_html)
             print(f"[INFO] Saved HTML documentation to {args.output_html}")
+        return
+    
+    if args.extract_dir_tree:
+        tree = build_directory_tree(args.extract_dir_tree)
+        json_output = json.dumps(tree, indent=2)
+
+        if args.output:
+            os.makedirs(os.path.dirname(args.output), exist_ok=True)
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(json_output + "\n")
+            print(f"[INFO] Saved directory tree to {args.output}")
+        else:
+            print(json_output)
+
+        if args.output_html:
+            os.makedirs(os.path.dirname(args.output_html), exist_ok=True)
+            json_output_to_html({"directory_tree": tree}, output_path=args.output_html)
+            print(f"[INFO] Saved HTML tree to {args.output_html}")
         return
     
     if args.extract_project_info:
