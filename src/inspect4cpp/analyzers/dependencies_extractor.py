@@ -1,129 +1,110 @@
-from clang.cindex import CursorKind
+"""
+dependencies_extractor.py
 
-def extract_dependencies(cursor, file_path=None):
+Extracts include-based and build-system-level dependencies from a C++ project.
+Supports:
+- Parsing #include directives from source/header files
+- Differentiating system vs. local includes
+- Extracting library names from CMakeLists.txt (basic heuristics)
+"""
+
+import os
+import re
+
+
+def collect_all_files(root_dir, extensions=(".cpp", ".hpp", ".h", ".cxx", ".cc", ".c")):
     """
-    Extracts various kinds of dependencies from the AST.
+    Recursively collect all source/header files under the root directory.
+    """
+    files = []
+    for dirpath, _, filenames in os.walk(root_dir):
+        for filename in filenames:
+            if filename.endswith(extensions):
+                files.append(os.path.join(dirpath, filename))
+    return files
 
-    Supported dependency types:
-    - Function calls: which functions are invoked by which other functions
-    - Class-to-class dependencies: via field types and method parameters
-    - Include directives: #include statements
-    - Namespace references: std, custom namespaces, etc.
 
-    Args:
-        cursor (clang.cindex.Cursor): Root AST node (typically translation unit).
-        file_path (str): Optional fallback file name.
+def extract_includes_from_file(filepath):
+    """
+    Extract #include directives from a single C++ file.
 
     Returns:
-        dict: {
-            "calls": [...],
-            "class_dependencies": [...],
-            "includes": [...],
-            "namespace_refs": [...]
-        }
+        list of include paths, like <iostream>, "utils/logger.h"
     """
-    calls = []
-    class_deps = []
     includes = []
-    namespace_refs = []
+    try:
+        with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith("#include"):
+                    match = re.match(r'#include\s+[<"](.+?)[>"]', line)
+                    if match:
+                        includes.append(match.group(1))
+    except Exception:
+        pass  # Skip unreadable files
+    return includes
 
-    current_function = None
-    current_class = None
 
-    def format_loc(loc):
-        if loc.file:
-            return f"{loc.file}:{loc.line}"
-        return "unknown"
-
-    def is_builtin_type(type_name):
-        return type_name in {
-            "int", "float", "double", "char", "bool", "void",
-            "size_t", "unsigned", "long", "short",
-            "std::string", "std::vector", "std::map"  # can be ignored or filtered
-        }
-
-    def visit(node, parent=None):
-        nonlocal current_function, current_class
-
-        kind = node.kind
-
-        # Head file includes
-        if kind == CursorKind.INCLUSION_DIRECTIVE:
-            includes.append({
-                "file": node.spelling,
-                "location": format_loc(node.location)
-            })
-
-        # Namespace usage
-        elif kind == CursorKind.NAMESPACE_REF:
-            namespace_refs.append({
-                "namespace": node.spelling,
-                "location": format_loc(node.location)
-            })
-
-        # Class/Struct declaration
-        elif kind in (CursorKind.CLASS_DECL, CursorKind.STRUCT_DECL) and node.spelling:
-            prev_class = current_class
-            current_class = node.spelling
-
-            for child in node.get_children():
-                # Class field dependencies
-                if child.kind == CursorKind.FIELD_DECL:
-                    dep_type = child.type.spelling
-                    if not is_builtin_type(dep_type):
-                        class_deps.append({
-                            "class": current_class,
-                            "depends_on": dep_type,
-                            "context": "member",
-                            "location": format_loc(child.location)
-                        })
-
-                # Method parameter dependencies
-                elif child.kind == CursorKind.CXX_METHOD:
-                    for param in child.get_arguments():
-                        param_type = param.type.spelling
-                        if not is_builtin_type(param_type):
-                            class_deps.append({
-                                "class": current_class,
-                                "depends_on": param_type,
-                                "context": "method_param",
-                                "location": format_loc(param.location)
-                            })
-
-            # Recurse inside the class body
-            for child in node.get_children():
-                visit(child, node)
-
-            current_class = prev_class
-
-        # Function declaration (global or method)
-        elif kind in (CursorKind.FUNCTION_DECL, CursorKind.CXX_METHOD):
-            prev_function = current_function
-            current_function = node.spelling
-            for child in node.get_children():
-                visit(child, node)
-            current_function = prev_function
-
-        # Function call expression
-        elif kind == CursorKind.CALL_EXPR:
-            callee = node.displayname or "<unknown>"
-            calls.append({
-                "caller": current_function or "<unknown>",
-                "callee": callee,
-                "location": format_loc(node.location)
-            })
-            for child in node.get_children():
-                visit(child, node)
-
+def classify_includes(includes):
+    """
+    Classify includes into system headers and local (internal) headers.
+    """
+    system_headers = []
+    local_headers = []
+    for inc in includes:
+        if "/" in inc or inc.endswith(".h") or inc.endswith(".hpp"):
+            local_headers.append(inc)
         else:
-            for child in node.get_children():
-                visit(child, node)
+            system_headers.append(inc)
+    return sorted(set(system_headers)), sorted(set(local_headers))
 
-    visit(cursor)
+
+def extract_cmake_dependencies(project_dir):
+    """
+    Try to extract CMake dependencies via find_package or target_link_libraries.
+    """
+    cmake_file = os.path.join(project_dir, "CMakeLists.txt")
+    if not os.path.isfile(cmake_file):
+        return []
+
+    dependencies = set()
+    try:
+        with open(cmake_file, "r", encoding="utf-8", errors="ignore") as f:
+            content = f.read()
+
+            # Basic pattern match
+            find_packages = re.findall(r"find_package\s*\(\s*([\w\d]+)", content)
+            link_libs = re.findall(r"target_link_libraries\s*\([\w\d]+\s+(.+?)\)", content, re.DOTALL)
+
+            dependencies.update(find_packages)
+
+            for lib_block in link_libs:
+                for line in lib_block.splitlines():
+                    tokens = line.strip().split()
+                    for token in tokens:
+                        if token.isupper() or token[0].isupper():
+                            dependencies.add(token.strip())
+    except Exception:
+        pass
+
+    return sorted(dependencies)
+
+
+def extract_repo_dependencies(project_path: str) -> dict:
+    """
+    Main entry point to extract dependency information from a C++ repository.
+    """
+    cpp_files = collect_all_files(project_path)
+    all_includes = []
+    for file in cpp_files:
+        includes = extract_includes_from_file(file)
+        all_includes.extend(includes)
+
+    system_headers, local_headers = classify_includes(all_includes)
+    cmake_deps = extract_cmake_dependencies(project_path)
 
     return {
-        "calls": calls,
-        "class_dependencies": class_deps,
-        "includes": includes,
-        "namespace_refs": namespace_refs
+        "external_includes": system_headers,
+        "internal_includes": local_headers,
+        "cmake_dependencies": cmake_deps
     }
