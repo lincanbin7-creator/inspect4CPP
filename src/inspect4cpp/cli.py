@@ -38,7 +38,8 @@ from analyzers.ast_parser import (
     extract_metadata_from_ast
 )
 from analyzers.function_extractor import extract_functions
-from analyzers.dependencies_extractor import extract_dependencies
+from inspect4cpp.analyzers.call_graph_extractor import extract_dependencies
+from analyzers.call_graph_extractor import extract_call_graph
 from analyzers.class_extractor import extract_classes
 from analyzers.call_graph import json_output_to_html
 from analyzers.build_parser import parse_cmake_project, parse_makefile_project
@@ -118,6 +119,12 @@ def main():
         "--extract-dependencies",
         action="store_true",
         help="Extract structural dependencies (calls, includes, etc.) from the AST"
+    )
+    
+    parser.add_argument(
+    "--extract-call-graph",
+    action="store_true",
+    help="Extract function call graph (caller → callee) relationships from AST"
     )
     
     parser.add_argument(
@@ -311,6 +318,10 @@ def main():
             functions = extract_functions(result["tu"].cursor, file_path=filepath)
             function_results[filepath] = functions
 
+        if args.extract_call_graph and result["tu"]:
+            call_map = extract_call_graph(result["tu"].cursor)
+            call_graph_results = {filepath: call_map}
+
         if args.extract_classes and result["tu"]:
             classes = extract_classes(result["tu"].cursor)
             class_results[filepath] = classes
@@ -339,6 +350,10 @@ def main():
             if args.extract_functions and result["tu"]:
                 functions = extract_functions(result["tu"].cursor, file_path=filepath)
                 function_results[filepath] = functions
+                
+            if args.extract_call_graph and result["tu"]:
+                call_map = extract_call_graph(result["tu"].cursor)
+                call_graph_results = {filepath: call_map}
 
             if args.extract_classes and result["tu"]:
                 classes = extract_classes(result["tu"].cursor)
@@ -354,6 +369,8 @@ def main():
             combined_output["metadata"] = metadata_results
         if function_results:
             combined_output["functions"] = function_results
+        if args.extract_call_graph:
+            combined_output["call_graph"] = call_graph_results
         if class_results:
             combined_output["classes"] = class_results
         if dependency_results:
