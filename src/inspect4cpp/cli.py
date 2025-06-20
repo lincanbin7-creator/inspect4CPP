@@ -42,6 +42,7 @@ from analyzers.dependencies_extractor import extract_dependencies
 from analyzers.class_extractor import extract_classes
 from analyzers.call_graph import json_output_to_html
 from analyzers.build_parser import parse_cmake_project, parse_makefile_project
+from analyzers.doxygen_parser import parse_doxygen_xml
 
 def main():
     """
@@ -129,6 +130,12 @@ def main():
     type=str,
     help="Path to a Makefile-based C++ project to extract build metadata"
     )
+    
+    parser.add_argument(
+    "--extract-docs-from-xml",
+    type=str,
+    help="Path to Doxygen-generated XML directory for documentation extraction"
+    )
 
     parser.add_argument(
         "--output",
@@ -181,7 +188,24 @@ def main():
             json_output_to_html({"makefile_metadata": make_result}, output_path=args.output_html)
             print(f"[INFO] Saved HTML to {args.output_html}")
         return
+    
+    if args.extract_docs_from_xml:
+        docs = parse_doxygen_xml(args.extract_docs_from_xml)
+        json_output = json.dumps(docs, indent=2, ensure_ascii=False)
 
+        if args.output:
+            os.makedirs(os.path.dirname(args.output), exist_ok=True)
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(json_output + "\n")
+            print(f"[INFO] Saved documentation JSON to {args.output}")
+        else:
+            print(json_output)
+
+        if args.output_html:
+            os.makedirs(os.path.dirname(args.output_html), exist_ok=True)
+            json_output_to_html({"docs": docs}, output_path=args.output_html)
+            print(f"[INFO] Saved HTML documentation to {args.output_html}")
+        return
     
     # === Auto set default output paths in "outputs/" directory ===
     default_output_dir = "outputs"
