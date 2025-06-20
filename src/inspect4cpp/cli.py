@@ -43,6 +43,7 @@ from analyzers.class_extractor import extract_classes
 from analyzers.call_graph import json_output_to_html
 from analyzers.build_parser import parse_cmake_project, parse_makefile_project
 from analyzers.doxygen_parser import parse_doxygen_xml
+from analyzers.project_info_extractor import extract_project_info
 
 def main():
     """
@@ -136,6 +137,12 @@ def main():
     type=str,
     help="Path to Doxygen-generated XML directory for documentation extraction"
     )
+    
+    parser.add_argument(
+    "--extract-project-info",
+    type=str,
+    help="Extract project info (README, LICENSE, stars) from a local path or GitHub URL"
+    )
 
     parser.add_argument(
         "--output",
@@ -205,6 +212,24 @@ def main():
             os.makedirs(os.path.dirname(args.output_html), exist_ok=True)
             json_output_to_html({"docs": docs}, output_path=args.output_html)
             print(f"[INFO] Saved HTML documentation to {args.output_html}")
+        return
+    
+    if args.extract_project_info:
+        project_info = extract_project_info(args.extract_project_info)
+        json_output = json.dumps(project_info, indent=2)
+
+        if args.output:
+            os.makedirs(os.path.dirname(args.output), exist_ok=True)
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(json_output + "\n")
+            print(f"[INFO] Saved project info to {args.output}")
+        else:
+            print(json_output)
+
+        if args.output_html:
+            os.makedirs(os.path.dirname(args.output_html), exist_ok=True)
+            json_output_to_html(project_info, output_path=args.output_html)
+            print(f"[INFO] Saved HTML project info to {args.output_html}")
         return
     
     # === Auto set default output paths in "outputs/" directory ===
