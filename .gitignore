@@ -7,3 +7,4 @@ src/inspect4cpp/analyzers/__pycache__/
 src/inspect4cpp/core/__pycache__/
 tests/__pycache__/
 outputs/
+build/
