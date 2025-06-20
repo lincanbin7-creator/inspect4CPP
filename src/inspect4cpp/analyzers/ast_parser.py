@@ -300,6 +300,38 @@ def collect_cpp_files(path, recursive=True, extensions=None):
 
     else:
         raise ValueError(f"Path does not exist or is not valid: {path}")
+    
+def get_source_segment(node):
+    """
+    Extract the source code segment corresponding to the given AST node.
+
+    Args:
+        node (clang.cindex.Cursor): AST node.
+
+    Returns:
+        str: Source code snippet as a string.
+    """
+    try:
+        extent = node.extent
+        start = extent.start
+        end = extent.end
+
+        if not (start.file and end.file and start.file.name == end.file.name):
+            return ""
+
+        with open(start.file.name, "r", encoding="utf-8") as f:
+            lines = f.readlines()
+
+        # Adjust indices (lines are 1-based)
+        snippet_lines = lines[start.line - 1:end.line]
+        # Trim to the range
+        snippet_lines[0] = snippet_lines[0][start.column - 1:]
+        snippet_lines[-1] = snippet_lines[-1][:end.column - 1]
+
+        return "".join(snippet_lines).strip()
+
+    except Exception as e:
+        return f"[ERROR extracting source segment: {e}]"
 
 def extract_metadata_from_ast(cursor):
     """
@@ -361,6 +393,7 @@ def extract_metadata_from_ast(cursor):
                 "name": spelling,
                 "parameters": [p.spelling for p in node.get_arguments()],
                 "location": location_str
+                "source": get_source_segment(node)
             }
             if doc:
                 func["doc"] = doc
@@ -408,6 +441,7 @@ def extract_metadata_from_ast(cursor):
                         "return_type": child.result_type.spelling,
                         "access": str(child.access_specifier),
                         "location": f"{child.location.file}:{child.location.line}"
+                        "source": get_source_segment(node)
                     }
                     comment = get_doc(child)
                     if comment:
