@@ -4,6 +4,7 @@ import clang.cindex
 from clang.cindex import Config
 import ctypes.util
 import time
+import concurrent.futures
 import logging
 import subprocess
 
@@ -357,7 +358,24 @@ def print_ast(cursor, indent=0, max_depth=None, filter_kinds=None, output=None):
     for child in cursor.get_children():
         print_ast(child, indent + 1, max_depth, filter_kinds, output)
         
-def collect_cpp_files(path, recursive=True, extensions=None):
+def process_directory(root, dirs, files, extensions, cpp_files):
+    """
+    Processes a directory to find C++ source files and appends them to cpp_files.
+
+    Args:
+        root (str): The current directory path.
+        dirs (list[str]): List of directories in the current directory.
+        files (list[str]): List of file names in the current directory.
+        extensions (list[str]): List of file extensions to match.
+        cpp_files (list[str]): List to store the found C++ file paths.
+    """
+    # Process files in the directory
+    for f in files:
+        if any(f.endswith(ext) for ext in extensions):  # Check if the file has a valid extension
+            full_path = os.path.abspath(os.path.join(root, f))  # Get the full path of the file
+            cpp_files.append(full_path)  # Add the full path to the cpp_files list
+
+def collect_cpp_files(path, recursive=True, extensions=None, max_workers=4):
     """
     Collects C++ source files from a given file or directory path.
 
@@ -365,6 +383,7 @@ def collect_cpp_files(path, recursive=True, extensions=None):
         path (str): A file or directory path to search.
         recursive (bool): If True, recursively walk subdirectories.
         extensions (list[str], optional): File extensions to match (default: common C++ extensions).
+        max_workers (int, optional): Maximum number of workers for parallel processing.
 
     Returns:
         list[str]: A sorted list of C++ source file paths.
@@ -372,24 +391,35 @@ def collect_cpp_files(path, recursive=True, extensions=None):
     Raises:
         ValueError: If path is invalid or no matching files are found.
     """
+    # Default to common C++ file extensions if not provided
     extensions = extensions or ['.cpp', '.cc', '.cxx', '.C']
-    cpp_files = []
+    cpp_files = []  # List to store C++ file paths
 
+    # Validate the provided path
     if os.path.isfile(path):
+        # If it's a file, check if it has one of the specified C++ extensions
         if any(path.endswith(ext) for ext in extensions):
             return [os.path.abspath(path)]
         else:
             raise ValueError(f"File '{path}' does not match C++ extensions: {extensions}")
 
     elif os.path.isdir(path):
-        walker = os.walk(path)
-        for root, dirs, files in walker:
-            # Skip hidden directories like .git or .cache
-            dirs[:] = [d for d in dirs if not d.startswith('.')] if recursive else []
-            for f in files:
-                if any(f.endswith(ext) for ext in extensions):
-                    full_path = os.path.abspath(os.path.join(root, f))
-                    cpp_files.append(full_path)
+        # Create a list to store futures for parallel processing
+        futures = []
+
+        # Use ThreadPoolExecutor to process directories in parallel
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
+            # Walk through the directory
+            for root, dirs, files in os.walk(path):
+                # Skip hidden directories (like .git, .cache) and handle recursion
+                dirs[:] = [d for d in dirs if not d.startswith('.')] if recursive else []
+
+                # Submit the directory processing task to the executor
+                futures.append(executor.submit(process_directory, root, dirs, files, extensions, cpp_files))
+
+            # Wait for all futures to complete
+            for future in concurrent.futures.as_completed(futures):
+                future.result()  # Ensure that exceptions are raised if any occurred during execution
 
         if not cpp_files:
             raise ValueError(f"No C++ source files found in directory: {path}")
@@ -398,7 +428,7 @@ def collect_cpp_files(path, recursive=True, extensions=None):
 
     else:
         raise ValueError(f"Path does not exist or is not valid: {path}")
-    
+
 def get_source_segment(node):
     """
     Extract the source code segment corresponding to the given AST node.
