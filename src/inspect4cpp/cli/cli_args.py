@@ -96,17 +96,22 @@ def build_arg_parser():
         "Outputs data in a JSON-serializable format suitable for code analysis, indexing, or documentation generation."
         )
     )
+    
+    parser.add_argument(
+    "--extract-classes",
+    action="store_true",
+    help=(
+        "Extract detailed class definitions from the C++ source code, including class name, location, "
+        "base classes, member fields, and methods. For each method, metadata such as parameters, return type, "
+        "access specifier, const/virtual/static/pure-virtual qualifiers, and documentation comments are collected. "
+        "The output is returned in structured JSON format, suitable for indexing, visualization, or documentation."
+        )
+    )
 
     parser.add_argument(
         "--extract-functions",
         action="store_true",
         help="Extract function-level information."
-    )
-
-    parser.add_argument(
-        "--extract-classes",
-        action="store_true",
-        help="Extract class definitions."
     )
 
     parser.add_argument(
