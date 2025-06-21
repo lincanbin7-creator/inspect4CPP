@@ -221,37 +221,60 @@ def parse_multiple_cpp_files(
     Parses multiple C++ source files and returns their parsing results.
 
     Args:
-        filepaths (list[str]): List of C++ source file paths.
+        filepaths (list[str]): List of C++ source file paths to be parsed.
         clang_args (list[str], optional): Shared Clang arguments for all files.
         check_only (bool): If True, only checks if parsing succeeds.
         verbose (bool): If True, prints diagnostics for each file.
         show_ast (bool): If True, prints the AST structure of each file.
-        output (file-like, optional): If provided, output is also written there.
+        output (file-like, optional): If provided, output is also written here in addition to stdout.
 
     Returns:
         dict[str, dict]: Mapping of file path → parse result (same structure as parse_cpp_file)
     """
+    # Check that all file paths are valid before processing
+    for filepath in filepaths:
+        if not os.path.exists(filepath):
+            logger.error(f"File does not exist: {filepath}")
+            return None
+
+        if not os.path.isfile(filepath):
+            logger.error(f"Invalid file path (directory?): {filepath}")
+            return None
+
     results = {}
     total_files = len(filepaths)
     success_count = 0
     failure_count = 0
     start_time = time.time()
 
+    # Create the 'outputs' directory if it doesn't exist
+    output_dir = "outputs"
+    if not os.path.exists(output_dir):
+        os.makedirs(output_dir)
+
     for idx, path in enumerate(filepaths, start=1):
+        # Logging the start of each file parsing
         header = f"[{idx}/{total_files}] Parsing {path}"
         print("\n" + header)
         if output:
             output.write(header + "\n")
 
         try:
+            # Set output path for each file's AST output
+            ast_output_path = os.path.join(output_dir, f"{os.path.basename(path)}_ast.txt")
+
+            # Parse the current file and pass the output file
             result = parse_cpp_file(
                 filepath=path,
                 clang_args=clang_args,
                 check_only=check_only,
                 verbose=verbose,
-                show_ast=show_ast
+                show_ast=show_ast,
+                output=open(ast_output_path, "w")  # Open output file for each file
             )
         except Exception as e:
+            # Handle any exception during the parsing process
+            logger.error(f"Error parsing file {path}: {str(e)}")
             result = {
                 "success": False,
                 "tu": None,
@@ -261,20 +284,23 @@ def parse_multiple_cpp_files(
 
         results[path] = result
 
-        # Logging summary line
+        # Log the result of each file
         status = "Success" if result["success"] else "Failed"
         print(f"→ {status}")
         if output:
             output.write(f"→ {status}\n")
 
+        # Count successes and failures
         if result["success"]:
             success_count += 1
         else:
             failure_count += 1
 
+    # Calculate total time taken
     end_time = time.time()
     duration = round(end_time - start_time, 2)
 
+    # Log the summary of results
     summary = (
         f"\n=== Summary ===\n"
         f"Total files: {total_files}\n"
@@ -282,7 +308,6 @@ def parse_multiple_cpp_files(
         f"Failures   : {failure_count}\n"
         f"Elapsed time: {duration} seconds"
     )
-
     print(summary)
     if output:
         output.write(summary + "\n")
