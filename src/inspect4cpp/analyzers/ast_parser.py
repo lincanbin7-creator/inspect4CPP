@@ -429,12 +429,13 @@ def collect_cpp_files(path, recursive=True, extensions=None, max_workers=4):
     else:
         raise ValueError(f"Path does not exist or is not valid: {path}")
 
-def get_source_segment(node):
+def get_source_segment(node, file_cache=None):
     """
     Extract the source code segment corresponding to the given AST node.
 
     Args:
         node (clang.cindex.Cursor): AST node.
+        file_cache (dict, optional): A cache to store file content for reuse.
 
     Returns:
         str: Source code snippet as a string.
@@ -444,22 +445,35 @@ def get_source_segment(node):
         start = extent.start
         end = extent.end
 
+        # Check if the start and end locations are in the same file
         if not (start.file and end.file and start.file.name == end.file.name):
             return ""
 
-        with open(start.file.name, "r", encoding="utf-8") as f:
-            lines = f.readlines()
+        file_path = start.file.name
 
-        # Adjust indices (lines are 1-based)
+        # Use file_cache to avoid reopening files
+        if file_cache is None:
+            file_cache = {}
+
+        if file_path not in file_cache:
+            with open(file_path, "r", encoding="utf-8") as f:
+                file_cache[file_path] = f.readlines()
+
+        lines = file_cache[file_path]
+
+        # Adjust the indices (Clang uses 1-based indexing)
         snippet_lines = lines[start.line - 1:end.line]
-        # Trim to the range
-        snippet_lines[0] = snippet_lines[0][start.column - 1:]
-        snippet_lines[-1] = snippet_lines[-1][:end.column - 1]
+
+        # Trim to the range (adjust start and end columns)
+        snippet_lines[0] = snippet_lines[0][start.column - 1:]  # Trim start of first line
+        snippet_lines[-1] = snippet_lines[-1][:end.column - 1]  # Trim end of last line
 
         return "".join(snippet_lines).strip()
 
     except Exception as e:
-        return f"[ERROR extracting source segment: {e}]"
+        # Log the error and return an empty string or specific error message
+        logger.error(f"Error extracting source segment: {e}")
+        return ""
 
 def extract_metadata_from_ast(cursor):
     """
