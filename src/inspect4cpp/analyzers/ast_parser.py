@@ -4,6 +4,9 @@ import clang.cindex
 import ctypes.util
 import time
 
+import os
+import logging
+
 def get_libclang_path():
     """
     Returns the path to the libclang shared library.
@@ -17,14 +20,18 @@ def get_libclang_path():
     Raises:
         RuntimeError: If no valid path can be found.
     """
+    # Setup logging
+    logger = logging.getLogger(__name__)
+    logging.basicConfig(level=logging.INFO)
+
+    # Check environment variable
     env_path = os.getenv("LIBCLANG_PATH")
     if env_path:
-        if os.path.exists(env_path):
-            print(f"[INFO] Using libclang from environment: {env_path}")
-            # Use the path set in environment variable
+        if os.path.exists(env_path) and os.path.isfile(env_path):
+            logger.info(f"Using libclang from environment: {env_path}")
             return env_path
         else:
-            print(f"[WARNING] LIBCLANG_PATH is set but path does not exist: {env_path}")
+            logger.warning(f"LIBCLANG_PATH is set but path does not exist or is not a file: {env_path}")
 
     # Fallback to automatic detection
     return guess_libclang_path()
@@ -33,17 +40,21 @@ def guess_libclang_path():
     """
     Attempts to locate the libclang shared library by checking common installation paths
     based on the current operating system.
-
+    
     Returns:
         str: Path to the libclang shared library if found.
-
+    
     Raises:
         RuntimeError: If no valid path is found.
     """
+    # Setup logging
+    logger = logging.getLogger(__name__)
+    logging.basicConfig(level=logging.INFO)
+
     # Try using system-provided lookup
     libname = ctypes.util.find_library('clang')
     if libname and os.path.exists(libname):
-        print(f"[INFO] Found libclang via system lookup: {libname}")
+        logger.info(f"Found libclang via system lookup: {libname}")
         return libname
 
     # Guess based on the OS
@@ -72,10 +83,12 @@ def guess_libclang_path():
 
     for path in common_paths:
         if os.path.exists(path):
-            print(f"[INFO] Found libclang at: {path}")
+            logger.info(f"Found libclang at: {path}")
             return path
 
-    raise RuntimeError("libclang not found. Please install LLVM or set the LIBCLANG_PATH environment variable.")
+    # Provide detailed error info
+    raise RuntimeError(f"libclang not found. Please install LLVM or set the LIBCLANG_PATH environment variable. "
+                         f"System: {system}, Architecture: {platform.machine()}")
 
 libclang_path = get_libclang_path()
 clang.cindex.Config.set_library_file(libclang_path)
