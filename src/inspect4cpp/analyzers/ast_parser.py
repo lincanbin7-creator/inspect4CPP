@@ -3,9 +3,8 @@ import platform
 import clang.cindex
 import ctypes.util
 import time
-
-import os
 import logging
+import subprocess
 
 def get_libclang_path():
     """
@@ -51,7 +50,17 @@ def guess_libclang_path():
     logger = logging.getLogger(__name__)
     logging.basicConfig(level=logging.INFO)
 
-    # Try using system-provided lookup
+    # Try using system-provided lookup (with pkg-config or llvm-config if available)
+    try:
+        # Use pkg-config if available
+        libname = subprocess.check_output(["pkg-config", "--libs", "clang"]).decode().strip()
+        if libname and os.path.exists(libname):
+            logger.info(f"Found libclang via pkg-config: {libname}")
+            return libname
+    except subprocess.CalledProcessError:
+        pass
+
+    # If pkg-config is not available, fallback to find_library
     libname = ctypes.util.find_library('clang')
     if libname and os.path.exists(libname):
         logger.info(f"Found libclang via system lookup: {libname}")
