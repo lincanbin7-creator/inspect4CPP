@@ -534,7 +534,7 @@ def extract_metadata_from_ast(cursor):
             func = {
                 "name": spelling,
                 "parameters": [p.spelling for p in node.get_arguments()],
-                "location": location_str
+                "location": location_str,
                 "source": get_source_segment(node)
             }
             if doc:
@@ -582,7 +582,7 @@ def extract_metadata_from_ast(cursor):
                         "parameters": [p.spelling for p in child.get_arguments()],
                         "return_type": child.result_type.spelling,
                         "access": str(child.access_specifier),
-                        "location": f"{child.location.file}:{child.location.line}"
+                        "location": f"{child.location.file}:{child.location.line}",
                         "source": get_source_segment(node)
                     }
                     comment = get_doc(child)
