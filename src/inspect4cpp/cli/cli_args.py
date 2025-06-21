@@ -121,9 +121,14 @@ def build_arg_parser():
     )
 
     parser.add_argument(
-        "--extract-dependencies",
-        action="store_true",
-        help="Extract dependencies such as function calls and includes."
+    "--extract-dependencies",
+    action="store_true",
+    help=(
+        "Extract external and internal dependencies from the project, including:\n"
+        "- Header files included via `#include` directives (system and local)\n"
+        "- Libraries specified in the build configuration (e.g., CMakeLists.txt via find_package or target_link_libraries)\n"
+        "This helps identify what libraries and modules the project depends on at both source and build levels."
+        )
     )
 
     parser.add_argument(
