@@ -320,26 +320,40 @@ def print_ast(cursor, indent=0, max_depth=None, filter_kinds=None, output=None):
 
     Args:
         cursor (clang.cindex.Cursor): The root AST node.
-        indent (int): Current indentation level.
-        max_depth (int, optional): Maximum depth to print.
-        filter_kinds (set, optional): Set of CursorKind to include.
+        indent (int): Current indentation level for displaying the AST structure.
+        max_depth (int, optional): Maximum depth to print. If None, prints the entire tree.
+        filter_kinds (set, optional): Set of CursorKind to include. If None, all kinds are included.
         output (file or None): If set, writes to file; else prints to stdout.
+
+    Returns:
+        None: This function prints the AST or writes it to the provided file.
     """
+    # Ensure filter_kinds is a set, and default to an empty set if None
+    if filter_kinds is None:
+        filter_kinds = set()
+
+    # If max_depth is reached, stop the recursion
     if max_depth is not None and indent > max_depth:
         return
 
-    if filter_kinds and cursor.kind not in filter_kinds:
+    # Filter out nodes that are not in filter_kinds
+    if cursor.kind not in filter_kinds and filter_kinds:
         return
 
+    # Get location of the current cursor (node)
     location = cursor.location
     loc_str = f" [{location.file}:{location.line}]" if location.file else ""
+    
+    # Format the current node's information
     line = '  ' * indent + f"[{cursor.kind.name}] {cursor.spelling or '<anonymous>'}{loc_str}"
 
+    # Output the line, either to file or stdout
     if output:
         output.write(line + '\n')
     else:
         print(line)
 
+    # Recursively print children nodes
     for child in cursor.get_children():
         print_ast(child, indent + 1, max_depth, filter_kinds, output)
         
