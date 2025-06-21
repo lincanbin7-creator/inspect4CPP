@@ -1,10 +1,10 @@
 import os
 import re
 
-def parse_cmake_project(project_dir):
+def parse_cmake_project(project_dir: str) -> dict:
     """
     Parse a C++ project's CMakeLists.txt to extract build metadata such as project name,
-    targets, build commands, and source files. Compatible with inspect4py-style output.
+    targets, build commands, and source files.
 
     Args:
         project_dir (str): Path to the directory containing the CMakeLists.txt file.
@@ -12,12 +12,12 @@ def parse_cmake_project(project_dir):
     Returns:
         dict: Build metadata dictionary with keys:
             - type: "package", "library", or "unknown"
-            - installation: Build command using cmake
-            - run: List of executable targets
+            - installation: CMake build command
+            - run: List of executable target paths
             - project_name: Extracted project name
-            - source_files: List of .cpp/.c files (optional)
-            - warnings: List of warning messages (optional)
-            - error: Error message if parsing failed (optional)
+            - source_files: List of source files
+            - warnings: List of warnings
+            - error: Error message if applicable
     """
     cmake_file = os.path.join(project_dir, "CMakeLists.txt")
     result = {
@@ -46,41 +46,45 @@ def parse_cmake_project(project_dir):
     if project_match:
         result["project_name"] = project_match.group(1)
 
-    # Extract executable and library targets
-    exe_matches = re.findall(r"add_executable\s*\(\s*([^\s\)]+)", content, re.IGNORECASE)
-    lib_matches = re.findall(r"add_library\s*\(\s*([^\s\)]+)", content, re.IGNORECASE)
+    # Detect targets
+    exe_targets = re.findall(r"add_executable\s*\(\s*([^\s\)]+)", content, re.IGNORECASE)
+    lib_targets = re.findall(r"add_library\s*\(\s*([^\s\)]+)", content, re.IGNORECASE)
 
-    result["run"] = list(sorted(set(f"./{name}" for name in exe_matches)))
+    result["run"] = sorted({f"./{name}" for name in exe_targets})
 
-    if exe_matches:
+    if exe_targets:
         result["type"] = "package"
-    elif lib_matches:
+    elif lib_targets:
         result["type"] = "library"
     else:
         result["warnings"].append("No add_executable or add_library targets found.")
 
-    # Extract source files used in CMakeLists.txt
-    result["source_files"] = re.findall(r"\b\S+\.(cpp|cxx|cc|c)\b", content, re.IGNORECASE)
+    # Extract source files from CMakeLists.txt
+    result["source_files"] = re.findall(r"\b\S+\.(?:cpp|cc|cxx|c)\b", content, re.IGNORECASE)
 
-    # Set installation command if valid
+    # Provide a standard installation instruction
     result["installation"] = "cmake -S . -B build && cmake --build build"
 
     return result
 
-def parse_makefile_project(project_dir):
+
+def parse_makefile_project(project_dir: str) -> dict:
     """
-    Parse a C++ project's Makefile to extract build metadata such as build rules and targets.
+    Parse a C++ project's Makefile to extract build metadata such as build rules,
+    targets, and source files.
+
+    Args:
+        project_dir (str): Path to the directory containing the Makefile.
 
     Returns:
-        dict: {
-            "type": "package" | "library" | "unknown",
-            "installation": "make",
-            "run": [ "./target" ],
-            "targets": [ "target1", "target2" ],
-            "source_files": [],
-            "warnings": [],
-            "error": None
-        }
+        dict: Build metadata dictionary with keys:
+            - type: "package", "library", or "unknown"
+            - installation: "make"
+            - run: List of executable target paths
+            - targets: List of declared targets
+            - source_files: List of .cpp/.c source files found
+            - warnings: List of warnings
+            - error: Error message if applicable
     """
     makefile_path = os.path.join(project_dir, "Makefile")
     result = {
@@ -104,23 +108,24 @@ def parse_makefile_project(project_dir):
         result["error"] = f"Failed to read Makefile: {str(e)}"
         return result
 
-    # Naively extract targets: lines like "target: deps"
+    # Find targets in the form 'target:'
     target_lines = re.findall(r"^(\w[\w\-\.]*)\s*:", content, re.MULTILINE)
     result["targets"] = sorted(set(target_lines))
 
-    # Attempt to find common main binary
+    # Detect run targets (executables)
     for tgt in target_lines:
-        if "clean" in tgt.lower() or "all" in tgt.lower():
+        if tgt.lower() in ("clean", "all"):
             continue
-        if re.search(rf"\b{tgt}\b.*g\+\+|\bgcc\b", content):
+        # Check if target is used in a gcc/g++ line
+        if re.search(rf"\b{tgt}\b.*\b(?:g\+\+|gcc)\b", content):
             result["run"].append(f"./{tgt}")
 
     if result["run"]:
         result["type"] = "package"
-    elif "lib" in " ".join(target_lines):
+    elif any("lib" in t for t in target_lines):
         result["type"] = "library"
 
-    # Extract source files
+    # Source file detection
     result["source_files"] = re.findall(r"\b([\w\/\.-]+\.(?:cpp|cc|cxx|c))\b", content)
 
     return result
