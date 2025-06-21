@@ -1,21 +1,37 @@
-from clang.cindex import CursorKind, AccessSpecifier
+from clang.cindex import Cursor, CursorKind, AccessSpecifier
+from typing import Dict, Any, List, Optional, Tuple
+import logging
 
-def extract_functions(cursor, file_path=None):
+logger = logging.getLogger(__name__)
+
+
+def extract_functions(cursor: Cursor, file_path: Optional[str] = None) -> Dict[str, Dict[str, Any]]:
     """
-    Extract function-level metadata from a Clang AST cursor and output it in a format
-    compatible with inspect4py's JSON structure for HTML rendering.
+    Extract function-level metadata from a Clang AST cursor in a format compatible with inspect4py-style tools.
+
+    This function captures:
+    - Function names (including class context if applicable)
+    - Parameter names and types
+    - Return type
+    - Access specifier and modifiers (static, virtual, etc.)
+    - Documentation strings
+    - Calls within the body (function calls, return values)
+    - Variables that store function call results
+    - Whether it's a method, constructor, or destructor
+    - Source file and line range
+    - Nested functions (e.g., lambdas)
 
     Args:
-        cursor (Cursor): Root or subtree AST cursor from libclang.
-        file_path (str): Optional fallback path.
+        cursor (Cursor): Clang AST cursor from the translation unit root or subtree.
+        file_path (str, optional): Used as fallback if location is not defined.
 
     Returns:
-        dict: JSON-style dictionary containing function-level data.
+        Dict[str, Dict[str, Any]]: Mapping from fully qualified function names to their metadata.
     """
     functions = {}
 
-    def get_doc(node):
-        """Return docstring in inspect4py format."""
+    def get_doc(node: Cursor) -> Dict[str, str]:
+        """Extract documentation in a structured format."""
         raw = node.raw_comment
         return {
             "short_description": "",
@@ -23,18 +39,20 @@ def extract_functions(cursor, file_path=None):
             "full": raw.strip().replace('\r\n', '\n') if raw else ""
         }
 
-    def get_source_code(node):
+    def get_source_code(node: Cursor) -> Optional[str]:
+        """Attempt to reconstruct the source code tokens of a node."""
         try:
-            return " ".join([t.spelling for t in node.get_tokens()])
-        except:
+            return " ".join(token.spelling for token in node.get_tokens())
+        except Exception as e:
+            logger.warning(f"Failed to get source for {node.spelling}: {e}")
             return None
 
-    def format_location(loc):
-        if loc.file:
-            return loc.file.name, loc.line
-        return file_path or "unknown", 0
+    def format_location(loc) -> Tuple[str, int]:
+        """Format location safely."""
+        return (loc.file.name, loc.line) if loc.file else (file_path or "unknown", 0)
 
-    def analyze_function_body(node):
+    def analyze_function_body(node: Cursor) -> Tuple[List[str], List[str], Dict[str, str]]:
+        """Extract function calls, returns, and variable-assignments from the body."""
         calls = []
         returns = []
         store_vars_calls = {}
@@ -60,7 +78,7 @@ def extract_functions(cursor, file_path=None):
                         if var_name and func_called:
                             store_vars_calls[var_name] = func_called
 
-            # Recursive check
+            # Recursive descent into deeper child nodes
             sub_calls, sub_returns, sub_stores = analyze_function_body(child)
             calls.extend(sub_calls)
             returns.extend(sub_returns)
@@ -68,14 +86,13 @@ def extract_functions(cursor, file_path=None):
 
         return list(set(calls)), returns, store_vars_calls
 
-    def visit(node, class_context=None):
+    def visit(node: Cursor, class_context: Optional[str] = None):
         kind = node.kind
 
         if kind in (CursorKind.FUNCTION_DECL, CursorKind.CXX_METHOD,
                     CursorKind.CONSTRUCTOR, CursorKind.DESTRUCTOR):
-            file_name, lineno = format_location(node.location)
 
-            # Build argument list
+            file_name, lineno = format_location(node.location)
             params = list(node.get_arguments() or [])
             arg_names = [p.spelling for p in params]
             arg_types = {p.spelling: p.type.spelling for p in params if p.spelling}
@@ -83,27 +100,28 @@ def extract_functions(cursor, file_path=None):
             func_name = node.spelling
             full_name = f"{class_context}::{func_name}" if class_context else func_name
 
-            func_info = {
+            func_info: Dict[str, Any] = {
                 "doc": get_doc(node),
                 "args": arg_names,
                 "annotated_arg_types": arg_types,
                 "annotated_return_type": node.result_type.spelling if node.result_type else None,
                 "min_max_lineno": {
-                    "min_lineno": lineno,
-                    "max_lineno": lineno + 1  # Approximate
+                    "min_lineno": node.extent.start.line,
+                    "max_lineno": node.extent.end.line
                 },
                 "class_name": class_context,
                 "is_method": kind in (CursorKind.CXX_METHOD, CursorKind.CONSTRUCTOR, CursorKind.DESTRUCTOR),
                 "is_constructor": kind == CursorKind.CONSTRUCTOR,
                 "is_destructor": kind == CursorKind.DESTRUCTOR,
-                "is_static": node.is_static_method() if hasattr(node, "is_static_method") else False,
-                "is_virtual": node.is_virtual_method() if hasattr(node, "is_virtual_method") else False,
+                "is_static": getattr(node, "is_static_method", lambda: False)(),
+                "is_virtual": getattr(node, "is_virtual_method", lambda: False)(),
                 "access": str(node.access_specifier) if node.access_specifier != AccessSpecifier.INVALID else None,
                 "has_body": any(c.kind == CursorKind.COMPOUND_STMT for c in node.get_children()),
-                "functions": {},  # C++ rarely has nested functions, but included for compatibility
+                "functions": {},  # Nested functions (e.g., lambdas)
                 "calls": [],
                 "returns": [],
                 "store_vars_calls": {},
+                "source": get_source_code(node)
             }
 
             if func_info["has_body"]:
