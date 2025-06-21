@@ -1,6 +1,6 @@
 import os
 import platform
-import clang.cindex
+import clang.cindex import Config
 import ctypes.util
 import time
 import logging
@@ -99,8 +99,20 @@ def guess_libclang_path():
     raise RuntimeError(f"libclang not found. Please install LLVM or set the LIBCLANG_PATH environment variable. "
                          f"System: {system}, Architecture: {platform.machine()}")
 
-libclang_path = get_libclang_path()
-clang.cindex.Config.set_library_file(libclang_path)
+# Main part to get libclang path and set it in Clang config
+try:
+    # Get libclang path
+    libclang_path = get_libclang_path()
+    
+    # Set libclang path in Clang config
+    Config.set_library_file(libclang_path)
+    logger.info(f"Successfully set libclang path: {libclang_path}")
+
+except RuntimeError as e:
+    # If libclang path is not found, log the error and exit gracefully
+    logger.error(f"Error finding libclang path: {e}")
+    # Optionally, raise the exception again or handle further
+    raise
 
 def parse_cpp_file(filepath, clang_args=None, check_only=False, verbose=False, show_ast=False, output=None):
     """
