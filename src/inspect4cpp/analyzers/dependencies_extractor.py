@@ -1,35 +1,29 @@
 """
 dependencies_extractor.py
 
-Extracts include-based and build-system-level dependencies from a C++ project.
-Supports:
-- Parsing #include directives from source/header files
-- Differentiating system vs. local includes
-- Extracting library names from CMakeLists.txt (basic heuristics)
+This module provides functionality to analyze C/C++ projects by:
+- Parsing source files for `#include` directives
+- Classifying includes as system or local
+- Extracting CMake dependencies from `CMakeLists.txt`
+
+The goal is to extract structured metadata about a project's header and build dependencies.
 """
 
 import os
 import re
+from typing import List, Tuple, Dict
+from utils.file_utils import collect_all_files
 
-
-def collect_all_files(root_dir, extensions=(".cpp", ".hpp", ".h", ".cxx", ".cc", ".c")):
+def extract_includes_from_file(filepath: str) -> List[str]:
     """
-    Recursively collect all source/header files under the root directory.
-    """
-    files = []
-    for dirpath, _, filenames in os.walk(root_dir):
-        for filename in filenames:
-            if filename.endswith(extensions):
-                files.append(os.path.join(dirpath, filename))
-    return files
+    Extract `#include` directives from a single C/C++ file.
 
-
-def extract_includes_from_file(filepath):
-    """
-    Extract #include directives from a single C++ file.
+    Args:
+        filepath (str): Absolute or relative path to the C/C++ file.
 
     Returns:
-        list of include paths, like <iostream>, "utils/logger.h"
+        List[str]: A list of header names included in the file,
+                   such as ['iostream', 'utils/logger.h'].
     """
     includes = []
     try:
@@ -44,10 +38,17 @@ def extract_includes_from_file(filepath):
         pass  # Skip unreadable files
     return includes
 
-
-def classify_includes(includes):
+def classify_includes(includes: List[str]) -> Tuple[List[str], List[str]]:
     """
-    Classify includes into system headers and local (internal) headers.
+    Classify include directives into system headers and project-local headers.
+
+    Args:
+        includes (List[str]): List of header paths or names collected from source files.
+
+    Returns:
+        Tuple[List[str], List[str]]: A tuple where the first element is a list of system headers
+                                     (e.g., 'iostream') and the second is local headers
+                                     (e.g., 'my_project/utils.h').
     """
     system_headers = []
     local_headers = []
@@ -58,10 +59,17 @@ def classify_includes(includes):
             system_headers.append(inc)
     return sorted(set(system_headers)), sorted(set(local_headers))
 
-
-def extract_cmake_dependencies(project_dir):
+def extract_cmake_dependencies(project_dir: str) -> List[str]:
     """
-    Try to extract CMake dependencies via find_package or target_link_libraries.
+    Extracts external dependency names from a project's CMakeLists.txt.
+
+    This function looks for `find_package()` and `target_link_libraries()` directives.
+
+    Args:
+        project_dir (str): Path to the root of the C++ project.
+
+    Returns:
+        List[str]: A sorted list of dependency names (e.g., ['Boost', 'OpenCV']).
     """
     cmake_file = os.path.join(project_dir, "CMakeLists.txt")
     if not os.path.isfile(cmake_file):
@@ -72,12 +80,12 @@ def extract_cmake_dependencies(project_dir):
         with open(cmake_file, "r", encoding="utf-8", errors="ignore") as f:
             content = f.read()
 
-            # Basic pattern match
+            # Match find_package(Foo REQUIRED) or find_package(Foo)
             find_packages = re.findall(r"find_package\s*\(\s*([\w\d]+)", content)
-            link_libs = re.findall(r"target_link_libraries\s*\([\w\d]+\s+(.+?)\)", content, re.DOTALL)
-
             dependencies.update(find_packages)
 
+            # Match target_link_libraries(...)
+            link_libs = re.findall(r"target_link_libraries\s*\([\w\d]+\s+(.+?)\)", content, re.DOTALL)
             for lib_block in link_libs:
                 for line in lib_block.splitlines():
                     tokens = line.strip().split()
@@ -89,10 +97,25 @@ def extract_cmake_dependencies(project_dir):
 
     return sorted(dependencies)
 
-
-def extract_repo_dependencies(project_path: str) -> dict:
+def extract_repo_dependencies(project_path: str) -> Dict[str, List[str]]:
     """
-    Main entry point to extract dependency information from a C++ repository.
+    Extract dependency metadata from a C++ project directory.
+
+    This function analyzes all C/C++ source files to extract:
+    - All `#include` headers
+    - System vs. local header classification
+    - External library dependencies from CMake
+
+    Args:
+        project_path (str): Path to the root directory of the project.
+
+    Returns:
+        Dict[str, List[str]]: A dictionary with the following structure:
+            {
+                "external_includes": [...],  # system headers
+                "internal_includes": [...],  # local/project headers
+                "cmake_dependencies": [...]  # cmake library names
+            }
     """
     cpp_files = collect_all_files(project_path)
     all_includes = []
