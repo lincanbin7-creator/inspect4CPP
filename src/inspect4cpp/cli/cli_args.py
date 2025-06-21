@@ -127,10 +127,15 @@ def build_arg_parser():
     )
 
     parser.add_argument(
-        "--extract-project-info",
-        action="store_true",
-        help="Extract project-level metadata from CMakeLists.txt or Makefile."
-    )
+    "--extract-build-info",
+    action="store_true",
+    help=(
+        "Extract project-level build metadata by analyzing CMakeLists.txt or Makefile. "
+        "This includes project name, build system type (CMake or Make), source files used, "
+        "targets, run commands, and inferred installation instructions. "
+        "Useful for understanding the structure and dependencies of the C++ project."
+        )
+    ) 
 
     parser.add_argument(
         "--check-only",
