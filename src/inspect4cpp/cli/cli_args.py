@@ -109,9 +109,15 @@ def build_arg_parser():
     )
 
     parser.add_argument(
-        "--extract-functions",
-        action="store_true",
-        help="Extract function-level information."
+    "--extract-functions",
+    action="store_true",
+    help=(
+        "Extract detailed metadata from C++ functions and methods. "
+        "This includes argument names and types, return type annotations, access specifiers "
+        "(public/private/etc.), function qualifiers (e.g., static, virtual, const, pure virtual), "
+        "documentation comments, internal function calls, return statements, and variables assigned "
+        "from other function calls. The output is structured in JSON format compatible with inspect4py-style analysis."
+        )
     )
 
     parser.add_argument(
