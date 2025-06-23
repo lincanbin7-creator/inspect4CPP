@@ -119,162 +119,98 @@ def parse_cpp_file(filepath, clang_args=None, check_only=False, verbose=False, s
 
     Args:
         filepath (str): Path to the C++ file to be parsed.
-        clang_args (list[str], optional): List of compilation arguments like `-std=c++17`, `-I`, etc.
-                                           Defaults to `['-std=c++17']` if not provided.
-        check_only (bool): If `True`, only checks if parsing succeeds (without printing diagnostics or AST).
-                           Defaults to `False`.
-        verbose (bool): If `True`, prints diagnostics if any. Defaults to `False`.
-        show_ast (bool): If `True`, prints the AST structure of the parsed file. Defaults to `False`.
-        output (file-like, optional): If provided, output will be written here in addition to stdout.
-                                      Defaults to `None`.
+        clang_args (list[str], optional): Clang compilation flags (e.g., ['-std=c++17']).
+        check_only (bool): If True, only checks if parsing succeeds.
+        verbose (bool): If True, prints diagnostics to console.
+        show_ast (bool): If True, prints AST structure to the output file.
+        output (file-like, optional): A writable file object to redirect output.
 
     Returns:
-        dict: A dictionary containing the result of the parsing:
-            {
-                "success": bool,  # Whether parsing was successful (no errors in diagnostics).
-                "tu": TranslationUnit or None,  # The parsed TranslationUnit (None if parsing failed).
-                "diagnostics": list[str],  # List of diagnostics (warnings/errors) from the parsing process.
-                "filepath": str  # The file path of the parsed C++ file.
-            }
-
-    Raises:
-        FileNotFoundError: If the specified file does not exist.
-        ValueError: If the provided path is not a valid file.
-        TranslationUnitLoadError: If the translation unit could not be loaded.
+        dict: {
+            "success": bool,
+            "tu": clang.cindex.TranslationUnit | None,
+            "diagnostics": list[str],
+            "filepath": str
+        }
     """
-    # Ensure the file exists
     if not os.path.exists(filepath):
         raise FileNotFoundError(f"File not found: {filepath}")
-
     if not os.path.isfile(filepath):
         raise ValueError(f"The path {filepath} is not a valid file.")
 
-    # Create the 'outputs' directory if it doesn't exist
-    output_dir = "outputs"
-    if not os.path.exists(output_dir):
-        os.makedirs(output_dir)  # Create the outputs directory if it doesn't exist
+    index = clang.cindex.Index.create()
+    clang_args = clang_args or ['-std=c++17']
 
-    # Set the path for the output file (e.g., AST file will be saved in the outputs folder)
-    ast_output_path = os.path.join(output_dir, f"{os.path.basename(filepath)}_ast.txt")
+    try:
+        tu = index.parse(filepath, args=clang_args)
+    except clang.cindex.TranslationUnitLoadError as e:
+        logger.error(f"Error parsing {filepath}: {str(e)}")
+        return {"success": False, "tu": None, "diagnostics": [str(e)], "filepath": filepath}
+    except Exception as e:
+        logger.error(f"Unexpected error while parsing {filepath}: {str(e)}")
+        return {"success": False, "tu": None, "diagnostics": [f"Unexpected error: {e}"], "filepath": filepath}
 
-    # Open the output file in write mode
-    with open(ast_output_path, "w") as output_file:
-        # Create an index for Clang
-        index = clang.cindex.Index.create()
-        clang_args = clang_args or ['-std=c++17']
+    diagnostics = [str(d) for d in tu.diagnostics if d.severity >= 1]
 
-        try:
-            # Parse the C++ file with the provided clang arguments
-            tu = index.parse(filepath, args=clang_args)
-        except clang.cindex.TranslationUnitLoadError as e:
-            logger.error(f"Error parsing {filepath}: {str(e)}")
-            return {
-                "success": False,
-                "tu": None,
-                "diagnostics": [str(e)],
-                "filepath": filepath
-            }
-        except Exception as e:
-            logger.error(f"Unexpected error while parsing {filepath}: {str(e)}")
-            return {
-                "success": False,
-                "tu": None,
-                "diagnostics": [f"Unexpected error: {e}"],
-                "filepath": filepath
-            }
+    if verbose and diagnostics:
+        diag_header = f"[Diagnostics] {filepath}:"
+        print(diag_header)
+        if output:
+            output.write(diag_header + "\n")
+        for d in diagnostics:
+            line = " - " + str(d)
+            print(line)
+            if output:
+                output.write(line + "\n")
 
-        # Filter out diagnostics with severity >= 1 (warnings and errors)
-        diagnostics = [str(d) for d in tu.diagnostics if d.severity >= 1]
+    if show_ast:
+        ast_header = f"[AST] {filepath}:"
+        print(ast_header)
+        if output:
+            output.write(ast_header + "\n")
+        print_ast(tu.cursor, output=output)
 
-        # If verbose is True, print diagnostics
-        if verbose and diagnostics:
-            diag_header = f"[Diagnostics] {filepath}:"
-            print(diag_header)
-            output_file.write(diag_header + "\n")
-            for d in diagnostics:
-                line = " - " + str(d)
-                print(line)
-                output_file.write(line + "\n")
+    return {
+        "success": len(diagnostics) == 0,
+        "tu": tu,
+        "diagnostics": diagnostics,
+        "filepath": filepath
+    }
 
-        # If show_ast is True, print the AST
-        if show_ast:
-            ast_header = f"[AST] {filepath}:"
-            print(ast_header)
-            output_file.write(ast_header + "\n")
-            print_ast(tu.cursor, output=output_file)  # Print AST to the file
-
-        return {
-            "success": len(diagnostics) == 0,
-            "tu": tu,
-            "diagnostics": diagnostics,
-            "filepath": filepath
-        }
-    
-def parse_multiple_cpp_files(
-    filepaths,
-    clang_args=None,
-    check_only=False,
-    verbose=False,
-    show_ast=False,
-    output=None
-):
+def parse_multiple_cpp_files(filepaths, clang_args=None, check_only=False, verbose=False, show_ast=False, output=None):
     """
-    Parses multiple C++ source files and returns their parsing results.
+    Parses multiple C++ source files and returns a dictionary of their results.
 
     Args:
-        filepaths (list[str]): List of C++ source file paths to be parsed.
-        clang_args (list[str], optional): Shared Clang arguments for all files.
-        check_only (bool): If True, only checks if parsing succeeds.
-        verbose (bool): If True, prints diagnostics for each file.
-        show_ast (bool): If True, prints the AST structure of each file.
-        output (file-like, optional): If provided, output is also written here in addition to stdout.
+        filepaths (list[str]): C++ source files to parse.
+        clang_args (list[str], optional): Compilation flags.
+        check_only (bool): Skip output and diagnostics.
+        verbose (bool): Print diagnostics.
+        show_ast (bool): Print ASTs.
+        output (file-like, optional): Output stream for messages.
 
     Returns:
-        dict[str, dict]: Mapping of file path → parse result (same structure as parse_cpp_file)
+        dict[str, dict]: Filepath mapped to individual parse results.
     """
-    # Check that all file paths are valid before processing
-    for filepath in filepaths:
-        if not os.path.exists(filepath):
-            logger.error(f"File does not exist: {filepath}")
-            return None
-
-        if not os.path.isfile(filepath):
-            logger.error(f"Invalid file path (directory?): {filepath}")
-            return None
-
     results = {}
     total_files = len(filepaths)
-    success_count = 0
-    failure_count = 0
     start_time = time.time()
 
-    # Create the 'outputs' directory if it doesn't exist
-    output_dir = "outputs"
-    if not os.path.exists(output_dir):
-        os.makedirs(output_dir)
-
     for idx, path in enumerate(filepaths, start=1):
-        # Logging the start of each file parsing
-        header = f"[{idx}/{total_files}] Parsing {path}"
-        print("\n" + header)
+        print(f"\n[{idx}/{total_files}] Parsing {path}")
         if output:
-            output.write(header + "\n")
+            output.write(f"[{idx}/{total_files}] Parsing {path}\n")
 
         try:
-            # Set output path for each file's AST output
-            ast_output_path = os.path.join(output_dir, f"{os.path.basename(path)}_ast.txt")
-
-            # Parse the current file and pass the output file
             result = parse_cpp_file(
                 filepath=path,
                 clang_args=clang_args,
                 check_only=check_only,
                 verbose=verbose,
                 show_ast=show_ast,
-                output=open(ast_output_path, "w")  # Open output file for each file
+                output=output
             )
         except Exception as e:
-            # Handle any exception during the parsing process
             logger.error(f"Error parsing file {path}: {str(e)}")
             result = {
                 "success": False,
@@ -285,28 +221,10 @@ def parse_multiple_cpp_files(
 
         results[path] = result
 
-        # Log the result of each file
-        status = "Success" if result["success"] else "Failed"
-        print(f"→ {status}")
-        if output:
-            output.write(f"→ {status}\n")
-
-        # Count successes and failures
-        if result["success"]:
-            success_count += 1
-        else:
-            failure_count += 1
-
-    # Calculate total time taken
-    end_time = time.time()
-    duration = round(end_time - start_time, 2)
-
-    # Log the summary of results
+    duration = round(time.time() - start_time, 2)
     summary = (
         f"\n=== Summary ===\n"
         f"Total files: {total_files}\n"
-        f"Successes  : {success_count}\n"
-        f"Failures   : {failure_count}\n"
         f"Elapsed time: {duration} seconds"
     )
     print(summary)
