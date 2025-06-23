@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 ast_parser_cli.py
 
@@ -145,7 +144,7 @@ def ast_cli(path, clang_arg, check_only, verbose, show_ast, output, max_depth, f
             clang_args=clang_args,
             check_only=check_only,
             verbose=verbose,
-            show_ast=False  # We handle printing manually
+            show_ast=False
         )
         if show_ast and res.get("tu"):
             basename = os.path.splitext(os.path.basename(filepaths[0]))[0]
