@@ -12,7 +12,7 @@ Features:
   - Render the AST node hierarchy to the console.
   - Filter AST by node kinds (e.g., function, class, struct).
   - Serialize parse results to pretty-printed JSON (excludes raw AST objects).
-  - Automatically writes AST output to outputs/<filename>_ast.txt when --show-ast is enabled.
+  - AST is saved to outputs/<filename>_ast.txt when --show-ast is enabled via analyzer layer.
 
 Usage examples:
 
@@ -36,8 +36,7 @@ from clang.cindex import CursorKind
 
 from inspect4cpp.analyzers.ast_parser import (
     parse_cpp_file,
-    parse_multiple_cpp_files,
-    print_ast
+    parse_multiple_cpp_files
 )
 from inspect4cpp.utils.file_utils import collect_cpp_files
 
@@ -90,7 +89,7 @@ def parse_filter_kinds(kind_str):
 @click.option(
     "--show-ast",
     is_flag=True,
-    help="Print AST node hierarchy for each file. Also saves to outputs/<file>_ast.txt."
+    help="Print AST node hierarchy for each file. Saved to outputs/<file>_ast.txt."
 )
 @click.option(
     "-o", "--output",
@@ -145,15 +144,8 @@ def ast_cli(path, clang_arg, check_only, verbose, show_ast, output, max_depth, f
             clang_args=clang_args,
             check_only=check_only,
             verbose=verbose,
-            show_ast=False  # We handle printing manually
+            show_ast=show_ast  # pass-through only
         )
-        if show_ast and res.get("tu"):
-            basename = os.path.splitext(os.path.basename(filepaths[0]))[0]
-            ast_output_path = os.path.join("outputs", f"{basename}_ast.txt")
-            os.makedirs("outputs", exist_ok=True)
-            with open(ast_output_path, "w", encoding="utf-8") as f:
-                print_ast(res["tu"].cursor, max_depth=max_depth, filter_kinds=filter_kinds, output=f)
-            click.secho(f"[INFO] AST written to {ast_output_path}", fg="green")
         results = simplify_result(res)
     else:
         click.echo(f"Parsing {len(filepaths)} files in '{path}'...")
@@ -162,7 +154,7 @@ def ast_cli(path, clang_arg, check_only, verbose, show_ast, output, max_depth, f
             clang_args=clang_args,
             check_only=check_only,
             verbose=verbose,
-            show_ast=False
+            show_ast=show_ast
         )
         results = {fp: simplify_result(r) for fp, r in batch.items()}
 
