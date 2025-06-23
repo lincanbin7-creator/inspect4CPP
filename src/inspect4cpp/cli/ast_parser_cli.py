@@ -10,6 +10,7 @@ Features:
   - Run in "check-only" mode to verify parse success without additional output.
   - Display verbose diagnostics (warnings and errors) during parsing.
   - Render the AST node hierarchy to the console.
+  - Filter AST by node kinds (e.g., function, class, struct).
   - Serialize parse results to pretty-printed JSON (excludes raw AST objects).
 
 Usage examples:
@@ -20,29 +21,45 @@ Usage examples:
   # Parse all files in a directory with C++17 standard and output JSON
   python -m inspect4cpp.cli.ast_parser_cli tests/ -a -std=c++17 -o results.json
 
+  # Print only function and class declarations
+  python -m inspect4cpp.cli.ast_parser_cli tests/ --show-ast --filter-kind=function,class
+
   # Check-only mode (no AST or diagnostics printed)
   python -m inspect4cpp.cli.ast_parser_cli tests/example.cpp --check-only
-
-  # Print AST for each file
-  python -m inspect4cpp.cli.ast_parser_cli tests/ --show-ast
 
 """
 import os
 import json
 import click
+from clang.cindex import CursorKind
 
 from inspect4cpp.analyzers.ast_parser import (
     parse_cpp_file,
-    parse_multiple_cpp_files
+    parse_multiple_cpp_files,
+    print_ast
 )
-from inspect4cpp.analyzers.ast_parser import print_ast
 from inspect4cpp.utils.file_utils import collect_cpp_files
 
+KIND_MAP = {
+    "function": CursorKind.FUNCTION_DECL,
+    "class": CursorKind.CLASS_DECL,
+    "struct": CursorKind.STRUCT_DECL,
+    "var": CursorKind.VAR_DECL,
+    "enum": CursorKind.ENUM_DECL,
+}
+
+def parse_filter_kinds(kind_str):
+    if not kind_str:
+        return None
+    parts = [k.strip().lower() for k in kind_str.split(",")]
+    return {KIND_MAP[k] for k in parts if k in KIND_MAP}
+
 @click.command(
-    name="ast-parser",
+    name="ast_parser",
     help=(
         "Parse C++ source files and optionally display diagnostics or AST. "
-        "Outputs JSON with keys: success, diagnostics, filepath."
+        "Outputs JSON with keys: success, diagnostics, filepath. "
+        "Use --filter-kind=function,class to restrict AST output types."
     )
 )
 @click.argument(
@@ -87,25 +104,20 @@ from inspect4cpp.utils.file_utils import collect_cpp_files
     help="Maximum depth for AST display when using --show-ast."
 )
 @click.option(
-    "--filter-functions",
-    is_flag=True,
-    help="When using --show-ast, only display function declarations."
+    "--filter-kind",
+    type=str,
+    metavar="KINDS",
+    help=(
+        "Comma-separated list of AST node kinds to show in --show-ast mode. "
+        "Supported: function, class, struct, var, enum"
+    )
 )
-def ast_cli(path, clang_arg, check_only, verbose, show_ast, output, max_depth, filter_functions):
+def ast_cli(path, clang_arg, check_only, verbose, show_ast, output, max_depth, filter_kind):
     """
     Entry point for the ast-parser CLI.
 
-    Args:
-        path (str): File or directory to parse.
-        clang_arg (tuple[str]): Flags for Clang compilation.
-        check_only (bool): If True, only checks parse success.
-        verbose (bool): If True, prints diagnostics.
-        show_ast (bool): If True, prints AST structure.
-        output (str): Optional JSON output file path.
-        max_depth (int): Max AST depth when printing.
-        filter_functions (bool): If True, AST shows only functions.
+    PATH is a source file or directory to be parsed.
     """
-    # Resolve input files
     if os.path.isdir(path):
         try:
             filepaths = collect_cpp_files(path)
@@ -116,16 +128,15 @@ def ast_cli(path, clang_arg, check_only, verbose, show_ast, output, max_depth, f
         filepaths = [path]
 
     clang_args = list(clang_arg) if clang_arg else None
+    filter_kinds = parse_filter_kinds(filter_kind)
 
     def simplify_result(res):
-        # Remove non-serializable AST and TranslationUnit objects
         return {
             "success": res.get("success", False),
             "diagnostics": res.get("diagnostics", []),
             "filepath": res.get("filepath", "")
         }
 
-    # Process files
     if len(filepaths) == 1:
         click.echo(f"Parsing: {filepaths[0]}")
         res = parse_cpp_file(
@@ -133,13 +144,11 @@ def ast_cli(path, clang_arg, check_only, verbose, show_ast, output, max_depth, f
             clang_args=clang_args,
             check_only=check_only,
             verbose=verbose,
-            show_ast=show_ast
+            show_ast=False  # We handle printing manually
         )
-        # Optionally display AST
         if show_ast and res.get("tu"):
-            print_ast(res["tu"].cursor, max_depth=max_depth,
-                      filter_kinds={None},
-                      filter_functions=filter_functions)
+            click.echo(f"[AST] {filepaths[0]}:")
+            print_ast(res["tu"].cursor, max_depth=max_depth, filter_kinds=filter_kinds)
         results = simplify_result(res)
     else:
         click.echo(f"Parsing {len(filepaths)} files in '{path}'...")
@@ -148,14 +157,12 @@ def ast_cli(path, clang_arg, check_only, verbose, show_ast, output, max_depth, f
             clang_args=clang_args,
             check_only=check_only,
             verbose=verbose,
-            show_ast=show_ast
+            show_ast=False
         )
         results = {fp: simplify_result(r) for fp, r in batch.items()}
 
-    # Serialize results
     json_output = json.dumps(results, indent=2, ensure_ascii=False)
 
-    # Output or save
     if output:
         os.makedirs(os.path.dirname(output) or '.', exist_ok=True)
         with open(output, 'w', encoding='utf-8') as f:
