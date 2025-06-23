@@ -317,46 +317,40 @@ def parse_multiple_cpp_files(
 
 def print_ast(cursor, indent=0, max_depth=None, filter_kinds=None, output=None):
     """
-    Recursively prints the AST structure from a given Clang cursor.
+    Recursively traverses and prints the AST (Abstract Syntax Tree) starting from the given Clang cursor.
 
     Args:
-        cursor (clang.cindex.Cursor): The root AST node.
-        indent (int): Current indentation level for displaying the AST structure.
-        max_depth (int, optional): Maximum depth to print. If None, prints the entire tree.
-        filter_kinds (set, optional): Set of CursorKind to include. If None, all kinds are included.
-        output (file or None): If set, writes to file; else prints to stdout.
+        cursor (clang.cindex.Cursor): The root AST node to traverse.
+        indent (int): Indentation level (used for nested display).
+        max_depth (int, optional): Maximum recursive depth to print. If None, no limit is enforced.
+        filter_kinds (set[CursorKind], optional): If provided, only nodes matching these kinds are printed.
+                                                  All nodes are still traversed to reach matching children.
+        output (file-like, optional): If provided, output will be written here instead of stdout.
 
-    Returns:
-        None: This function prints the AST or writes it to the provided file.
+    Notes:
+        - Nodes not in `filter_kinds` are skipped from display, but their children are still processed.
+        - If `filter_kinds` is None or empty, all nodes are printed.
     """
-    # Ensure filter_kinds is a set, and default to an empty set if None
-    if filter_kinds is None:
-        filter_kinds = set()
-
-    # If max_depth is reached, stop the recursion
+    # Stop recursion if depth limit is reached
     if max_depth is not None and indent > max_depth:
         return
 
-    # Filter out nodes that are not in filter_kinds
-    if cursor.kind not in filter_kinds and filter_kinds:
-        return
+    # Decide whether to print this node
+    should_print = not filter_kinds or cursor.kind in filter_kinds
 
-    # Get location of the current cursor (node)
-    location = cursor.location
-    loc_str = f" [{location.file}:{location.line}]" if location.file else ""
-    
-    # Format the current node's information
-    line = '  ' * indent + f"[{cursor.kind.name}] {cursor.spelling or '<anonymous>'}{loc_str}"
+    if should_print:
+        location = cursor.location
+        loc_str = f" [{location.file}:{location.line}]" if location.file else ""
+        node_str = f"[{cursor.kind.name}] {cursor.spelling or '<anonymous>'}{loc_str}"
+        line = "  " * indent + node_str
+        if output:
+            output.write(line + '\n')
+        else:
+            print(line)
 
-    # Output the line, either to file or stdout
-    if output:
-        output.write(line + '\n')
-    else:
-        print(line)
-
-    # Recursively print children nodes
+    # Always recurse into children, even if this node isn't printed
     for child in cursor.get_children():
-        print_ast(child, indent + 1, max_depth, filter_kinds, output)
+        print_ast(child, indent + 1, max_depth=max_depth, filter_kinds=filter_kinds, output=output)
 
 def get_source_segment(node, file_cache=None):
     """
