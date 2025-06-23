@@ -1,30 +1,30 @@
+#!/usr/bin/env python3
 """
 ast_parser_cli.py
 
 Command-line interface for parsing and analyzing C++ source files using libclang.
 
-This CLI provides the following capabilities:
-
+Features:
   - Parse a single C++ source file or all files within a directory.
   - Supply custom Clang compilation arguments (e.g., -std=c++17, -Iinclude).
   - Run in "check-only" mode to verify parse success without additional output.
   - Display verbose diagnostics (warnings and errors) during parsing.
   - Render the AST node hierarchy to the console.
-  - Serialize parse results or AST to pretty-printed JSON, either to stdout or a file.
+  - Serialize parse results to pretty-printed JSON (excludes raw AST objects).
 
 Usage examples:
 
   # Parse a single file and view diagnostics
-  python ast_parser_cli.py ast-parser src/main.cpp --verbose
+  python -m inspect4cpp.cli.ast_parser_cli tests/example.cpp --verbose
 
   # Parse all files in a directory with C++17 standard and output JSON
-  python ast_parser_cli.py ast-parser src/ -a -std=c++17 -o results.json
+  python -m inspect4cpp.cli.ast_parser_cli tests/ -a -std=c++17 -o results.json
 
   # Check-only mode (no AST or diagnostics printed)
-  python ast_parser_cli.py ast-parser src/module.cpp --check-only
+  python -m inspect4cpp.cli.ast_parser_cli tests/example.cpp --check-only
 
   # Print AST for each file
-  python ast_parser_cli.py ast-parser src/ --show-ast
+  python -m inspect4cpp.cli.ast_parser_cli tests/ --show-ast
 
 """
 import os
@@ -33,25 +33,22 @@ import click
 
 from inspect4cpp.analyzers.ast_parser import (
     parse_cpp_file,
-    parse_multiple_cpp_files,
-    print_ast
+    parse_multiple_cpp_files
 )
+from inspect4cpp.analyzers.ast_parser import print_ast
 from inspect4cpp.utils.file_utils import collect_cpp_files
 
 @click.command(
     name="ast-parser",
     help=(
-        "Parse C++ source files and optionally display diagnostics or the AST. "
-        "Supports single-file or directory input, custom Clang flags, "
-        "and JSON output."
+        "Parse C++ source files and optionally display diagnostics or AST. "
+        "Outputs JSON with keys: success, diagnostics, filepath."
     )
 )
 @click.argument(
     "path",
-    type=click.Path(exists=True, file_okay=True, dir_okay=True),
-    metavar="PATH",
-    required=True,
-    help="Path to a C++ source file or a directory containing C++ files."
+    type=click.Path(exists=True, dir_okay=True, file_okay=True),
+    metavar="PATH"
 )
 @click.option(
     "-a", "--clang-arg",
@@ -59,92 +56,104 @@ from inspect4cpp.utils.file_utils import collect_cpp_files
     metavar="FLAG",
     help=(
         "Clang compilation argument (e.g. '-std=c++17', '-Iinclude'). "
-        "Provide this option multiple times to include multiple flags."
+        "Repeat to pass multiple flags."
     )
 )
 @click.option(
     "--check-only",
     is_flag=True,
-    help=(
-        "Validate that parsing succeeds without printing diagnostics or AST. "
-        "Useful for integration or CI checks."
-    )
+    help="Only verify parsing success; skip diagnostics and AST output."
 )
 @click.option(
     "--verbose",
     is_flag=True,
-    help="Show full parsing diagnostics, including warnings and errors."
+    help="Show parsing diagnostics (warnings and errors)."
 )
 @click.option(
     "--show-ast",
     is_flag=True,
-    help=(
-        "Print the AST node hierarchy for each parsed file. "
-        "Use with caution on large codebases as output can be extensive."
-    )
+    help="Print AST node hierarchy for each file."
 )
 @click.option(
     "-o", "--output",
     type=click.Path(),
-    metavar="JSON_FILE",
-    help=(
-        "Write results in pretty-printed JSON format to JSON_FILE. "
-        "If not provided, JSON is printed to stdout."
-    )
+    metavar="FILE",
+    help="Write JSON results to FILE. If omitted, prints to stdout."
 )
-def ast_cli(path, clang_arg, check_only, verbose, show_ast, output):
+@click.option(
+    "--max-depth",
+    type=int,
+    default=None,
+    help="Maximum depth for AST display when using --show-ast."
+)
+@click.option(
+    "--filter-functions",
+    is_flag=True,
+    help="When using --show-ast, only display function declarations."
+)
+def ast_cli(path, clang_arg, check_only, verbose, show_ast, output, max_depth, filter_functions):
     """
-    Entry point for the AST parser CLI.
+    Entry point for the ast-parser CLI.
 
-    Parameters:
-        path (str): A file path or directory containing C++ source files.
-        clang_arg (tuple[str]): Zero or more compilation flags passed to Clang.
-        check_only (bool): If True, only verifies parse success.
-        verbose (bool): If True, prints parsing diagnostics.
-        show_ast (bool): If True, prints the AST node tree.
-        output (str): Optional path to save JSON output.
-
-    Behavior:
-      - When a single file is provided, only that file is parsed.
-      - When a directory is provided, all .cpp/.cc/.cxx files are collected and parsed.
-      - Results include 'success', 'diagnostics', and the AST (if requested).
+    Args:
+        path (str): File or directory to parse.
+        clang_arg (tuple[str]): Flags for Clang compilation.
+        check_only (bool): If True, only checks parse success.
+        verbose (bool): If True, prints diagnostics.
+        show_ast (bool): If True, prints AST structure.
+        output (str): Optional JSON output file path.
+        max_depth (int): Max AST depth when printing.
+        filter_functions (bool): If True, AST shows only functions.
     """
-    # Resolve target files
+    # Resolve input files
     if os.path.isdir(path):
         try:
             filepaths = collect_cpp_files(path)
         except ValueError as e:
             click.secho(f"[ERROR] {e}", fg="red")
-            return
+            raise click.Abort()
     else:
         filepaths = [path]
 
-    # Prepare Clang flags
     clang_args = list(clang_arg) if clang_arg else None
 
-    # Execute parsing
+    def simplify_result(res):
+        # Remove non-serializable AST and TranslationUnit objects
+        return {
+            "success": res.get("success", False),
+            "diagnostics": res.get("diagnostics", []),
+            "filepath": res.get("filepath", "")
+        }
+
+    # Process files
     if len(filepaths) == 1:
-        filepath = filepaths[0]
-        click.echo(f"Parsing file: {filepath}")
-        result = parse_cpp_file(
-            filepath=filepath,
+        click.echo(f"Parsing: {filepaths[0]}")
+        res = parse_cpp_file(
+            filepath=filepaths[0],
             clang_args=clang_args,
             check_only=check_only,
             verbose=verbose,
             show_ast=show_ast
         )
+        # Optionally display AST
+        if show_ast and res.get("tu"):
+            print_ast(res["tu"].cursor, max_depth=max_depth,
+                      filter_kinds={None},
+                      filter_functions=filter_functions)
+        results = simplify_result(res)
     else:
-        click.echo(f"Parsing {len(filepaths)} files under '{path}'...")
-        result = parse_multiple_cpp_files(
+        click.echo(f"Parsing {len(filepaths)} files in '{path}'...")
+        batch = parse_multiple_cpp_files(
             filepaths=filepaths,
             clang_args=clang_args,
             check_only=check_only,
             verbose=verbose,
             show_ast=show_ast
         )
+        results = {fp: simplify_result(r) for fp, r in batch.items()}
 
-    # Convert to JSON
-    json_output = json.dumps(result, indent=2, ensure_ascii=False)
+    # Serialize results
+    json_output = json.dumps(results, indent=2, ensure_ascii=False)
 
     # Output or save
     if output:
