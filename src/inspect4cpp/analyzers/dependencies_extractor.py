@@ -12,7 +12,7 @@ The goal is to extract structured metadata about a project's header and build de
 import os
 import re
 from typing import List, Tuple, Dict
-from utils.file_utils import collect_all_files
+from inspect4cpp.utils.file_utils import collect_all_files
 
 def extract_includes_from_file(filepath: str) -> List[str]:
     """
