@@ -4,7 +4,7 @@ import re
 def parse_cmake_project(project_dir: str) -> dict:
     """
     Parse a C++ project's CMakeLists.txt to extract build metadata such as project name,
-    targets, build commands, and source files.
+    targets, build commands, source files, and dependencies.
 
     Args:
         project_dir (str): Path to the directory containing the CMakeLists.txt file.
@@ -16,6 +16,7 @@ def parse_cmake_project(project_dir: str) -> dict:
             - run: List of executable target paths
             - project_name: Extracted project name
             - source_files: List of source files
+            - dependencies: List of external packages/libraries used
             - warnings: List of warnings
             - error: Error message if applicable
     """
@@ -26,6 +27,7 @@ def parse_cmake_project(project_dir: str) -> dict:
         "run": [],
         "project_name": "UNKNOWN",
         "source_files": [],
+        "dependencies": [],
         "warnings": [],
         "error": None
     }
@@ -59,19 +61,28 @@ def parse_cmake_project(project_dir: str) -> dict:
     else:
         result["warnings"].append("No add_executable or add_library targets found.")
 
-    # Extract source files from CMakeLists.txt
+    # Extract source files
     result["source_files"] = re.findall(r"\b\S+\.(?:cpp|cc|cxx|c)\b", content, re.IGNORECASE)
 
-    # Provide a standard installation instruction
+    # Extract find_package and linked libraries
+    find_packages = re.findall(r"find_package\s*\(\s*([^\s\)]+)", content)
+    link_libraries = re.findall(r"target_link_libraries\s*\([^\)]+\)\s*", content)
+    all_links = re.findall(r"target_link_libraries\s*\([^\s\)]+\s+([^\)]+)\)", content)
+
+    libraries = []
+    for link in all_links:
+        libs = re.findall(r"[A-Za-z0-9_:]+", link)
+        libraries.extend(libs)
+
+    result["dependencies"] = sorted(set(find_packages + libraries))
     result["installation"] = "cmake -S . -B build && cmake --build build"
 
     return result
 
-
 def parse_makefile_project(project_dir: str) -> dict:
     """
     Parse a C++ project's Makefile to extract build metadata such as build rules,
-    targets, and source files.
+    targets, source files, and dependencies (heuristic).
 
     Args:
         project_dir (str): Path to the directory containing the Makefile.
@@ -83,6 +94,7 @@ def parse_makefile_project(project_dir: str) -> dict:
             - run: List of executable target paths
             - targets: List of declared targets
             - source_files: List of .cpp/.c source files found
+            - dependencies: List of detected libraries (heuristic)
             - warnings: List of warnings
             - error: Error message if applicable
     """
@@ -93,6 +105,7 @@ def parse_makefile_project(project_dir: str) -> dict:
         "run": [],
         "targets": [],
         "source_files": [],
+        "dependencies": [],
         "warnings": [],
         "error": None
     }
@@ -112,11 +125,9 @@ def parse_makefile_project(project_dir: str) -> dict:
     target_lines = re.findall(r"^(\w[\w\-\.]*)\s*:", content, re.MULTILINE)
     result["targets"] = sorted(set(target_lines))
 
-    # Detect run targets (executables)
     for tgt in target_lines:
         if tgt.lower() in ("clean", "all"):
             continue
-        # Check if target is used in a gcc/g++ line
         if re.search(rf"\b{tgt}\b.*\b(?:g\+\+|gcc)\b", content):
             result["run"].append(f"./{tgt}")
 
@@ -125,7 +136,10 @@ def parse_makefile_project(project_dir: str) -> dict:
     elif any("lib" in t for t in target_lines):
         result["type"] = "library"
 
-    # Source file detection
     result["source_files"] = re.findall(r"\b([\w\/\.-]+\.(?:cpp|cc|cxx|c))\b", content)
+
+    # Heuristically extract linked libraries
+    ldlibs = re.findall(r"\-l(\w+)", content)
+    result["dependencies"] = sorted(set(ldlibs))
 
     return result
