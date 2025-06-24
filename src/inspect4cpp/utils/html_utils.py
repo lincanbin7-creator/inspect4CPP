@@ -1,61 +1,93 @@
 import os
 from typing import Dict, Optional, Any
 from json2html import json2html
-import markdown
-
-def render_markdown_to_html(md_text: str) -> str:
-    """Convert markdown text to HTML."""
-    return markdown.markdown(md_text, extensions=["extra", "tables"])
-
 
 def json_output_to_html(data: Dict[str, Any], output_path: Optional[str] = None) -> str:
     """
-    Convert structured JSON output into an HTML report and optionally save it.
+    Convert any structured JSON output to an HTML table and optionally save to file.
 
-    Special handling:
-    - If "readme" key exists and is a string, it will be rendered from Markdown.
-    - If "license" or "text" key exists, it will be rendered in a <pre> block.
-    - The rest is rendered using json2html.
+    This is a general-purpose HTML exporter for structured data produced by modules like
+    function_extractor, class_extractor, or dependencies_extractor.
+
+    Args:
+        data (dict): JSON-compatible dictionary (from extractor output).
+        output_path (str, optional): If provided, the HTML will be written to this file path.
+
+    Returns:
+        str: The generated HTML string.
     """
-    html_parts = [
-        "<!DOCTYPE html>",
-        "<html>",
-        "<head>",
-        "<meta charset='UTF-8'>",
-        "<title>Extraction Result</title>",
-        "<style>body{font-family:Arial, sans-serif;padding:20px;} pre{background:#f4f4f4;padding:1em;} h2{color:#2a5d9f;}</style>",
-        "</head>",
-        "<body>",
-        "<h1>Extraction Result</h1>"
-    ]
-
-    # Special rendering for README (markdown)
-    if "readme" in data and isinstance(data["readme"], str):
-        html_parts.append("<h2>README</h2>")
-        readme_html = render_markdown_to_html(data["readme"])
-        html_parts.append(f"<div>{readme_html}</div>")
-
-    # Special rendering for LICENSE
-    if "license" in data and isinstance(data["license"], dict):
-        html_parts.append("<h2>License</h2>")
-        license_type = data["license"].get("type", "Unknown")
-        license_text = data["license"].get("text", "")
-        html_parts.append(f"<p><strong>Type:</strong> {license_type}</p>")
-        html_parts.append(f"<pre>{license_text}</pre>")
-
-    # Other fields
-    for key, value in data.items():
-        if key in {"readme", "license"}:
-            continue
-        html_parts.append(f"<h2>{key.capitalize()}</h2>")
-        html_parts.append(json2html.convert(json=value))
-
-    html_parts.append("</body></html>")
-    html_content = "\n".join(html_parts)
+    html_content = (
+        "<!DOCTYPE html>\n<html>\n<head>\n"
+        "<meta charset='UTF-8'>\n"
+        "<title>Extraction Result</title>\n"
+        "</head>\n<body>\n"
+        "<h1>Extraction Result</h1>\n"
+        f"{json2html.convert(json=data)}\n"
+        "</body>\n</html>"
+    )
 
     if output_path:
-        os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
         with open(output_path, "w", encoding="utf-8") as f:
             f.write(html_content)
 
     return html_content
+
+
+def render_project_info_html(project_info: Dict[str, Any], output_path: Optional[str] = None) -> str:
+    """
+    Render project-level metadata (README, license, stars) into a clean, readable HTML page.
+
+    Args:
+        project_info (dict): Dictionary containing 'readme', 'license', and 'stars' keys.
+        output_path (str, optional): File path to save the HTML output.
+
+    Returns:
+        str: The generated HTML string.
+    """
+    readme = project_info.get("readme", "")
+    license_obj = project_info.get("license", {})
+    stars = project_info.get("stars", -1)
+    license_type = license_obj.get("type", "Unknown")
+    license_text = license_obj.get("text", "")
+
+    html = f"""<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Project Info</title>
+  <style>
+    body {{ font-family: sans-serif; line-height: 1.6; margin: 2em; }}
+    pre {{ background: #f4f4f4; padding: 1em; overflow-x: auto; white-space: pre-wrap; }}
+    .section {{ margin-bottom: 2em; }}
+    h2 {{ color: #2c3e50; }}
+  </style>
+</head>
+<body>
+
+  <h1>Project Overview</h1>
+
+  <div class="section">
+    <h2>Stars</h2>
+    <p><strong>{stars if stars >= 0 else 'N/A'}</strong> GitHub stars</p>
+  </div>
+
+  <div class="section">
+    <h2>README</h2>
+    <pre>{readme}</pre>
+  </div>
+
+  <div class="section">
+    <h2>License ({license_type})</h2>
+    <pre>{license_text}</pre>
+  </div>
+
+</body>
+</html>"""
+
+    if output_path:
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
+        with open(output_path, "w", encoding="utf-8") as f:
+            f.write(html)
+
+    return html
