@@ -1,54 +1,60 @@
 import os
 from typing import Dict, Optional, Any
 from json2html import json2html
+import markdown
+
+def render_markdown_to_html(md_text: str) -> str:
+    """Convert markdown text to HTML."""
+    return markdown.markdown(md_text, extensions=["extra", "tables"])
+
 
 def json_output_to_html(data: Dict[str, Any], output_path: Optional[str] = None) -> str:
     """
-    Convert structured JSON data to HTML. Special formatting is applied to keys like
-    'readme', 'license', and 'stars' to improve readability (e.g., displaying text in <pre> blocks).
-    
-    Args:
-        data (dict): JSON-compatible dictionary (from extractor output).
-        output_path (str, optional): If provided, HTML will be written to this path.
+    Convert structured JSON output into an HTML report and optionally save it.
 
-    Returns:
-        str: Generated HTML string.
+    Special handling:
+    - If "readme" key exists and is a string, it will be rendered from Markdown.
+    - If "license" or "text" key exists, it will be rendered in a <pre> block.
+    - The rest is rendered using json2html.
     """
-    html_content = (
-        "<!DOCTYPE html>\n<html>\n<head>\n"
-        "<meta charset='UTF-8'>\n"
-        "<title>Extraction Result</title>\n"
-        "</head>\n<body>\n"
-        "<h1>Extraction Result</h1>\n"
-    )
+    html_parts = [
+        "<!DOCTYPE html>",
+        "<html>",
+        "<head>",
+        "<meta charset='UTF-8'>",
+        "<title>Extraction Result</title>",
+        "<style>body{font-family:Arial, sans-serif;padding:20px;} pre{background:#f4f4f4;padding:1em;} h2{color:#2a5d9f;}</style>",
+        "</head>",
+        "<body>",
+        "<h1>Extraction Result</h1>"
+    ]
 
-    # If it's project-level metadata, show readme/license separately
-    if "readme" in data or "license" in data or "stars" in data:
-        if "readme" in data:
-            html_content += "<h2>README</h2>\n<pre>" + data["readme"] + "</pre>\n"
+    # Special rendering for README (markdown)
+    if "readme" in data and isinstance(data["readme"], str):
+        html_parts.append("<h2>README</h2>")
+        readme_html = render_markdown_to_html(data["readme"])
+        html_parts.append(f"<div>{readme_html}</div>")
 
-        if "license" in data:
-            license_type = data["license"].get("type", "Unknown")
-            license_text = data["license"].get("text", "")
-            html_content += f"<h2>License ({license_type})</h2>\n<pre>{license_text}</pre>\n"
+    # Special rendering for LICENSE
+    if "license" in data and isinstance(data["license"], dict):
+        html_parts.append("<h2>License</h2>")
+        license_type = data["license"].get("type", "Unknown")
+        license_text = data["license"].get("text", "")
+        html_parts.append(f"<p><strong>Type:</strong> {license_type}</p>")
+        html_parts.append(f"<pre>{license_text}</pre>")
 
-        if "stars" in data:
-            html_content += f"<h2>Stars</h2>\n<p>{data['stars']}</p>\n"
+    # Other fields
+    for key, value in data.items():
+        if key in {"readme", "license"}:
+            continue
+        html_parts.append(f"<h2>{key.capitalize()}</h2>")
+        html_parts.append(json2html.convert(json=value))
 
-        # Also show raw structure
-        html_content += "<h2>Raw JSON Structure</h2>\n"
-        html_content += json2html.convert(json=data)
-    else:
-        # Default rendering
-        html_content += json2html.convert(json=data)
-
-    html_content += "\n</body>\n</html>"
+    html_parts.append("</body></html>")
+    html_content = "\n".join(html_parts)
 
     if output_path:
-        # Handle case when output_path has no directory component
-        dir_name = os.path.dirname(output_path)
-        if dir_name:
-            os.makedirs(dir_name, exist_ok=True)
+        os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
         with open(output_path, "w", encoding="utf-8") as f:
             f.write(html_content)
 
