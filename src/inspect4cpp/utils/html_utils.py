@@ -1,6 +1,7 @@
 import os
 from typing import Dict, Optional, Any
 from json2html import json2html
+import markdown
 
 def json_output_to_html(data: Dict[str, Any], output_path: Optional[str] = None) -> str:
     """
@@ -33,61 +34,56 @@ def json_output_to_html(data: Dict[str, Any], output_path: Optional[str] = None)
 
     return html_content
 
-
-def render_project_info_html(project_info: Dict[str, Any], output_path: Optional[str] = None) -> str:
+def render_project_info_html(info: Dict[str, any], output_path: Optional[str] = None) -> str:
     """
-    Render project-level metadata (README, license, stars) into a clean, readable HTML page.
+    Generate an HTML report for project-level metadata, including README, license, and stars.
 
     Args:
-        project_info (dict): Dictionary containing 'readme', 'license', and 'stars' keys.
-        output_path (str, optional): File path to save the HTML output.
+        info (dict): Project info dictionary with keys like "readme", "license", "stars".
+        output_path (str, optional): If provided, the HTML will be saved to this path.
 
     Returns:
-        str: The generated HTML string.
+        str: The generated HTML content.
     """
-    readme = project_info.get("readme", "")
-    license_obj = project_info.get("license", {})
-    stars = project_info.get("stars", -1)
-    license_type = license_obj.get("type", "Unknown")
-    license_text = license_obj.get("text", "")
+    html = [
+        "<!DOCTYPE html>",
+        "<html>",
+        "<head>",
+        "<meta charset='UTF-8'>",
+        "<title>Project Info</title>",
+        "<style>body{font-family:Arial,sans-serif;padding:20px;} pre{background:#f9f9f9;padding:1em;} h2{color:#2a5d9f;}</style>",
+        "</head>",
+        "<body>",
+        "<h1>Project Information</h1>"
+    ]
 
-    html = f"""<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <title>Project Info</title>
-  <style>
-    body {{ font-family: sans-serif; line-height: 1.6; margin: 2em; }}
-    pre {{ background: #f4f4f4; padding: 1em; overflow-x: auto; white-space: pre-wrap; }}
-    .section {{ margin-bottom: 2em; }}
-    h2 {{ color: #2c3e50; }}
-  </style>
-</head>
-<body>
+    # README section (markdown rendered)
+    readme = info.get("readme", "").strip()
+    if readme:
+        html.append("<h2>README</h2>")
+        html.append(f"<div>{markdown.markdown(readme, extensions=['extra', 'tables'])}</div>")
 
-  <h1>Project Overview</h1>
+    # License section
+    license_info = info.get("license", {})
+    license_type = license_info.get("type", "Unavailable")
+    license_text = license_info.get("text", "").strip()
+    html.append("<h2>License</h2>")
+    html.append(f"<p><strong>Type:</strong> {license_type}</p>")
+    if license_text:
+        html.append(f"<pre>{license_text}</pre>")
 
-  <div class="section">
-    <h2>Stars</h2>
-    <p><strong>{stars if stars >= 0 else 'N/A'}</strong> GitHub stars</p>
-  </div>
+    # Stars section
+    stars = info.get("stars", -1)
+    if stars >= 0:
+        html.append("<h2>Stars</h2>")
+        html.append(f"<p>{stars} ⭐</p>")
 
-  <div class="section">
-    <h2>README</h2>
-    <pre>{readme}</pre>
-  </div>
-
-  <div class="section">
-    <h2>License ({license_type})</h2>
-    <pre>{license_text}</pre>
-  </div>
-
-</body>
-</html>"""
+    html.append("</body></html>")
+    html_output = "\n".join(html)
 
     if output_path:
-        os.makedirs(os.path.dirname(output_path), exist_ok=True)
+        os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
         with open(output_path, "w", encoding="utf-8") as f:
-            f.write(html)
+            f.write(html_output)
 
-    return html
+    return html_output
