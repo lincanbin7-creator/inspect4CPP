@@ -21,12 +21,14 @@ from inspect4cpp.utils.html_utils import json_output_to_html
 )
 @click.option(
     "--output-json",
+    "output_json",
     type=click.Path(),
     metavar="JSON_FILE",
     help="Write metadata to this file in JSON format."
 )
 @click.option(
     "--output-html",
+    "output_html",
     type=click.Path(),
     metavar="HTML_FILE",
     help="Write metadata to this file in HTML format (table view)."
@@ -36,7 +38,7 @@ from inspect4cpp.utils.html_utils import json_output_to_html
     is_flag=True,
     help="Pretty-print the JSON output (indentation and formatting)."
 )
-def cli(path, clang_arg, output, html, pretty):
+def cli(path, clang_arg, output_json, output_html, pretty):
     """
     Command-line interface for extracting structured metadata from a C++ source file.
 
@@ -47,7 +49,7 @@ def cli(path, clang_arg, output, html, pretty):
     - Global variables
     - Enums
 
-    You can export the result as JSON (--output) or as a human-readable HTML report (--html).
+    You can export the result as JSON (--output-json) or as a human-readable HTML report (--output-html).
 
     \b
     Examples:
@@ -55,13 +57,13 @@ def cli(path, clang_arg, output, html, pretty):
       python -m inspect4cpp.cli.metadata_extractor_cli tests/example.cpp --pretty
 
       # Export metadata to a JSON file
-      python -m inspect4cpp.cli.metadata_extractor_cli tests/example.cpp -o outputs/meta.json
+      python -m inspect4cpp.cli.metadata_extractor_cli tests/example.cpp --output-json outputs/meta.json
 
       # Export metadata to HTML
-      python -m inspect4cpp.cli.metadata_extractor_cli tests/example.cpp --html outputs/meta.html
+      python -m inspect4cpp.cli.metadata_extractor_cli tests/example.cpp --output-html outputs/meta.html
 
       # Export both JSON and HTML
-      python -m inspect4cpp.cli.metadata_extractor_cli tests/example.cpp -o outputs/meta.json --html outputs/meta.html
+      python -m inspect4cpp.cli.metadata_extractor_cli tests/example.cpp --output-json outputs/meta.json --output-html outputs/meta.html
     """
     index = Index.create()
     args = list(clang_arg) if clang_arg else ["-std=c++17"]
@@ -71,19 +73,19 @@ def cli(path, clang_arg, output, html, pretty):
     metadata = extract_metadata_from_ast(tu.cursor)
 
     # Output to JSON file
-    if output:
-        os.makedirs(os.path.dirname(output) or ".", exist_ok=True)
-        with open(output, "w", encoding="utf-8") as f:
+    if output_json:
+        os.makedirs(os.path.dirname(output_json) or ".", exist_ok=True)
+        with open(output_json, "w", encoding="utf-8") as f:
             json.dump(metadata, f, indent=2 if pretty else None, ensure_ascii=False)
-        click.secho(f"[INFO] JSON written to {output}", fg="green")
+        click.secho(f"[INFO] JSON written to {output_json}", fg="green")
     else:
         # Print to stdout
         click.echo(json.dumps(metadata, indent=2 if pretty else None, ensure_ascii=False))
 
     # Output to HTML file
-    if html:
-        json_output_to_html(metadata, html)
-        click.secho(f"[INFO] HTML report written to {html}", fg="green")
+    if output_html:
+        json_output_to_html(metadata, output_html)
+        click.secho(f"[INFO] HTML report written to {output_html}", fg="green")
 
 
 if __name__ == "__main__":
