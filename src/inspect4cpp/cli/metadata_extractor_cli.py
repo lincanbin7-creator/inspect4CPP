@@ -20,13 +20,13 @@ from inspect4cpp.utils.html_utils import json_output_to_html
     help="Additional Clang compile arguments (e.g. -std=c++17, -Iinclude). Can be repeated."
 )
 @click.option(
-    "-o", "--output",
+    "--output-json",
     type=click.Path(),
     metavar="JSON_FILE",
     help="Write metadata to this file in JSON format."
 )
 @click.option(
-    "--html",
+    "--output-html",
     type=click.Path(),
     metavar="HTML_FILE",
     help="Write metadata to this file in HTML format (table view)."
