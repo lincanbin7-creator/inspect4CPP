@@ -2,7 +2,7 @@ import os
 from typing import Dict, List, Any
 from clang.cindex import Index, CursorKind, Config
 from inspect4cpp.utils.file_utils import collect_all_files
-from inspect4cpp.utils.source_utils import get_source_segment
+from inspect4cpp.analyzers.ast_parser import get_source_segment
 
 def extract_function_body_features(project_path: str) -> Dict[str, List[Dict[str, Any]]]:
     """
