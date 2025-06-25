@@ -112,7 +112,7 @@ def parse_filter_kinds(kind_str):
         "Supported: function, class, struct, var, enum"
     )
 )
-def ast_cli(path, clang_arg, check_only, verbose, show_ast, output, max_depth, filter_kind):
+def cli(path, clang_arg, check_only, verbose, show_ast, output, max_depth, filter_kind):
     """
     Entry point for the ast-parser CLI.
 
@@ -176,4 +176,4 @@ def ast_cli(path, clang_arg, check_only, verbose, show_ast, output, max_depth, f
         click.echo(json_output)
 
 if __name__ == "__main__":
-    ast_cli()
+    cli()
