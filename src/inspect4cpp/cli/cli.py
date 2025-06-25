@@ -27,16 +27,17 @@ Usage:
 Version:
     Displayed with `-v` or `--version` flag.
 """
-import click
-import pkg_resources
 
-# Attempt to retrieve package version; fallback to default
+import click
+
+# Optional versioning support via pkg_resources
 try:
+    import pkg_resources
     __version__ = pkg_resources.get_distribution("inspect4cpp").version
-except pkg_resources.DistributionNotFound:
+except Exception:
     __version__ = "0.1.0"
 
-# Import each subcommand entry point
+# Import all CLI entry points
 from inspect4cpp.cli.ast_parser_cli import cli as ast_parser_cli
 from inspect4cpp.cli.metadata_extractor_cli import cli as metadata_extractor_cli
 from inspect4cpp.cli.function_extractor_cli import cli as function_extractor_cli
@@ -51,7 +52,7 @@ from inspect4cpp.cli.project_info_extractor_cli import cli as project_info_extra
 from inspect4cpp.cli.software_type_detector_cli import cli as software_type_detector_cli
 from inspect4cpp.cli.test_detector_cli import cli as test_detector_cli
 
-@cliclick.group(
+@click.group(
     context_settings={"help_option_names": ["-h", "--help"]},
     invoke_without_command=True
 )
@@ -67,7 +68,7 @@ def cli(ctx):
         click.echo(ctx.get_help())
         ctx.exit()
 
-# Register subcommands
+# Register all subcommands
 cli.add_command(ast_parser_cli,              name="ast-parser")
 cli.add_command(metadata_extractor_cli,      name="metadata-extractor")
 cli.add_command(function_extractor_cli,      name="function-extractor")
