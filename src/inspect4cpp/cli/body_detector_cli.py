@@ -1,7 +1,7 @@
 import os
 import json
 import click
-from inspect4cpp.analyzers.body_detector import detect_body_features
+from inspect4cpp.analyzers.body_detector import extract_function_body_features
 from inspect4cpp.utils.html_utils import json_output_to_html
 
 @click.command()
@@ -23,39 +23,42 @@ from inspect4cpp.utils.html_utils import json_output_to_html
     "--pretty",
     is_flag=True,
     default=False,
-    help="Pretty-print JSON output in console and file.",
+    help="Pretty-print JSON output.",
 )
 def cli(path, output_json, output_html, pretty):
     """
-    Extract non-main function features from a C/C++ project or file.
+    Extract non-main function metadata from C/C++ project files.
 
-    This CLI tool scans the given PATH for C/C++ source files and uses Clang AST
-    to extract metadata about all top-level functions except 'main'.
+    This CLI analyzes all C/C++ source files under the specified PATH
+    and extracts metadata for all top-level function declarations 
+    except for the 'main()' function.
 
-    Output:
-    - JSON structure grouped by source file.
-    - Each function includes name, return type, parameters, location, and source code.
+    The output includes:
+    - Function name
+    - Return type
+    - Parameter types and names
+    - Location (line and column)
+    - Source code segment (if available)
 
-    Examples:
-        PYTHONPATH=src python -m inspect4cpp.cli.body_detection_cli ./my_project \\
-            --output-json body.json --output-html body.html --pretty
+    Options:
+        --output-json     Save structured JSON output to a file
+        --output-html     Render the results as an HTML report
+        --pretty          Enable pretty-printing of JSON to console
     """
-    click.echo(f"[INFO] Scanning for body functions (excluding main) in: {path}")
-    result = detect_body_features(path)
+    click.echo(f"[INFO] Analyzing non-main functions in: {path}")
 
-    # Output to JSON
+    result = extract_function_body_features(path)
+
     if output_json:
         os.makedirs(os.path.dirname(output_json) or ".", exist_ok=True)
         with open(output_json, "w", encoding="utf-8") as f:
             json.dump(result, f, indent=2 if pretty else None)
-        click.echo(f"[INFO] JSON output written to: {output_json}")
+        click.echo(f"[INFO] JSON written to: {output_json}")
 
-    # Output to HTML
     if output_html:
         json_output_to_html(result, output_path=output_html)
-        click.echo(f"[INFO] HTML output written to: {output_html}")
+        click.echo(f"[INFO] HTML written to: {output_html}")
 
-    # Console output
     if pretty or not output_json:
         click.echo(json.dumps(result, indent=2 if pretty else None))
 
