@@ -84,19 +84,27 @@ def parse_makefile_project(project_dir: str) -> dict:
     Parse a C++ project's Makefile to extract build metadata such as build rules,
     targets, source files, and dependencies (heuristic).
 
+    This function attempts to detect:
+    - Project type ("package" if executables are built, "library" if static/shared libraries, or "unknown")
+    - Build method ("make")
+    - Executable targets (by detecting g++/gcc with -o flags)
+    - Source files used (.cpp/.c)
+    - Linked libraries (via -l flags)
+    - Warnings or errors encountered during parsing
+
     Args:
         project_dir (str): Path to the directory containing the Makefile.
 
     Returns:
         dict: Build metadata dictionary with keys:
-            - type: "package", "library", or "unknown"
-            - installation: "make"
-            - run: List of executable target paths
-            - targets: List of declared targets
-            - source_files: List of .cpp/.c source files found
-            - dependencies: List of detected libraries (heuristic)
-            - warnings: List of warnings
-            - error: Error message if applicable
+            - type (str): "package", "library", or "unknown"
+            - installation (str): Build command, typically "make"
+            - run (List[str]): List of executable targets (e.g., ["./myapp"])
+            - targets (List[str]): Declared make targets
+            - source_files (List[str]): All detected source files (.cpp/.c)
+            - dependencies (List[str]): Linked libraries (e.g., ["m", "pthread"])
+            - warnings (List[str]): Any parsing warnings
+            - error (Optional[str]): Error message if parsing failed
     """
     makefile_path = os.path.join(project_dir, "Makefile")
     result = {
@@ -121,25 +129,30 @@ def parse_makefile_project(project_dir: str) -> dict:
         result["error"] = f"Failed to read Makefile: {str(e)}"
         return result
 
-    # Find targets in the form 'target:'
+    # 1. Find all declared targets in the form: `target:`
     target_lines = re.findall(r"^(\w[\w\-\.]*)\s*:", content, re.MULTILINE)
     result["targets"] = sorted(set(target_lines))
 
-    for tgt in target_lines:
-        if tgt.lower() in ("clean", "all"):
+    # 2. Attempt to detect executables by looking for g++/gcc -o <target>
+    detected_executables = set()
+    for tgt in result["targets"]:
+        if tgt.lower() in ("clean", "all", "install"):
             continue
-        if re.search(rf"\b{tgt}\b.*\b(?:g\+\+|gcc)\b", content):
+        # Detect g++ or gcc invocation that builds this target
+        if re.search(rf"\b(?:g\+\+|gcc)\b.*?-o\s*{tgt}\b", content):
             result["run"].append(f"./{tgt}")
+            detected_executables.add(tgt)
 
     if result["run"]:
         result["type"] = "package"
-    elif any("lib" in t for t in target_lines):
+    elif any("lib" in t for t in result["targets"]):
         result["type"] = "library"
 
+    # 3. Find source files
     result["source_files"] = re.findall(r"\b([\w\/\.-]+\.(?:cpp|cc|cxx|c))\b", content)
 
-    # Heuristically extract linked libraries
-    ldlibs = re.findall(r"\-l(\w+)", content)
-    result["dependencies"] = sorted(set(ldlibs))
+    # 4. Heuristically extract linked libraries via -l<lib>
+    linked_libs = re.findall(r"\-l(\w+)", content)
+    result["dependencies"] = sorted(set(linked_libs))
 
     return result
