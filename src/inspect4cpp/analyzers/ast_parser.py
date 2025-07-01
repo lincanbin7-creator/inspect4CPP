@@ -272,46 +272,60 @@ def print_ast(cursor, indent=0, max_depth=None, filter_kinds=None, output=None):
 
 def get_source_segment(node, file_cache=None):
     """
-    Extract the source code segment corresponding to the given AST node.
+    Extract the source code snippet corresponding to a Clang AST node.
+
+    This function retrieves the exact portion of source code that the given
+    clang.cindex.Cursor node spans, using the file location and line/column
+    extents. It handles file caching for efficiency and performs defensive
+    checks to avoid errors with invalid inputs.
 
     Args:
-        node (clang.cindex.Cursor): AST node.
-        file_cache (dict, optional): A cache to store file content for reuse.
+        node (clang.cindex.Cursor): The AST node whose source code is to be extracted.
+        file_cache (dict, optional): A cache to store lines of each source file
+            to avoid repeatedly opening and reading the same file.
 
     Returns:
-        str: Source code snippet as a string.
+        str: The extracted source code snippet as a string. Returns an empty string
+        if extraction fails or if the node is not a valid Cursor.
     """
+    # Defensive check: node must have 'extent' (e.g., must be a Cursor)
+    if not hasattr(node, "extent"):
+        logger.error(f"get_source_segment() expects a Cursor, got: {type(node)}")
+        return ""
+
     try:
         extent = node.extent
         start = extent.start
         end = extent.end
 
-        # Check if the start and end locations are in the same file
+        # Ensure the start and end positions are from the same file
         if not (start.file and end.file and start.file.name == end.file.name):
             return ""
 
         file_path = start.file.name
 
-        # Use file_cache to avoid reopening files
+        # Initialize cache if not provided
         if file_cache is None:
             file_cache = {}
 
+        # Load file content and cache it if not already cached
         if file_path not in file_cache:
             with open(file_path, "r", encoding="utf-8") as f:
                 file_cache[file_path] = f.readlines()
 
         lines = file_cache[file_path]
 
-        # Adjust the indices (Clang uses 1-based indexing)
+        # Extract lines spanning from start to end
         snippet_lines = lines[start.line - 1:end.line]
 
-        # Trim to the range (adjust start and end columns)
-        snippet_lines[0] = snippet_lines[0][start.column - 1:]  # Trim start of first line
-        snippet_lines[-1] = snippet_lines[-1][:end.column - 1]  # Trim end of last line
+        # Trim the first and last lines according to column bounds
+        snippet_lines[0] = snippet_lines[0][start.column - 1:]  # Trim start line
+        snippet_lines[-1] = snippet_lines[-1][:end.column - 1]  # Trim end line
 
+        # Return the combined trimmed lines
         return "".join(snippet_lines).strip()
 
     except Exception as e:
-        # Log the error and return an empty string or specific error message
+        # Log and fail gracefully
         logger.error(f"Error extracting source segment: {e}")
         return ""
