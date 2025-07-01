@@ -1,4 +1,11 @@
+// header.h
+
 #pragma once
 
-// Declared only in the header; extract_function_body_features must skip this.
-int headerOnlyFunction(double x);
+// Function declaration (will be ignored if no definition)
+double declaredFunction(double x);
+
+// Function definition inside header (should be detected)
+inline double headerOnlyFunction(double x) {
+    return x * 2;
+}
