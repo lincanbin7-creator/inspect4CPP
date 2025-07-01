@@ -133,15 +133,15 @@ def parse_makefile_project(project_dir: str) -> dict:
     target_lines = re.findall(r"^(\w[\w\-\.]*)\s*:", content, re.MULTILINE)
     result["targets"] = sorted(set(target_lines))
 
-    # 2. Attempt to detect executables by looking for g++/gcc -o <target>
-    detected_executables = set()
+    # 2. Detect executable builds by finding g++/gcc -o <target> lines
+    lines = content.splitlines()
     for tgt in result["targets"]:
         if tgt.lower() in ("clean", "all", "install"):
             continue
-        # Detect g++ or gcc invocation that builds this target
-        if re.search(rf"\b(?:g\+\+|gcc)\b.*?-o\s*{tgt}\b", content):
-            result["run"].append(f"./{tgt}")
-            detected_executables.add(tgt)
+        for line in lines:
+            if re.search(rf"\b(?:g\+\+|gcc)\b.*-o\s*{tgt}\b", line):
+                result["run"].append(f"./{tgt}")
+                break
 
     if result["run"]:
         result["type"] = "package"
