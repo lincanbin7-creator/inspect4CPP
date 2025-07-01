@@ -87,7 +87,7 @@ def parse_makefile_project(project_dir: str) -> dict:
     This function attempts to detect:
     - Project type ("package" if executables are built, "library" if static/shared libraries, or "unknown")
     - Build method ("make")
-    - Executable targets (by detecting g++/gcc with -o flags)
+    - Executable targets (by detecting g++/gcc with -o flags following the target definition)
     - Source files used (.cpp/.c)
     - Linked libraries (via -l flags)
     - Warnings or errors encountered during parsing
@@ -129,30 +129,28 @@ def parse_makefile_project(project_dir: str) -> dict:
         result["error"] = f"Failed to read Makefile: {str(e)}"
         return result
 
-    # 1. Find all declared targets in the form: `target:`
+    # 1. Find all declared targets
     target_lines = re.findall(r"^(\w[\w\-\.]*)\s*:", content, re.MULTILINE)
     result["targets"] = sorted(set(target_lines))
 
-    # 2. Detect executable builds by finding g++/gcc -o <target> lines
-    lines = content.splitlines()
+    # 2. Detect executables by looking for g++/gcc with -o target pattern
     for tgt in result["targets"]:
         if tgt.lower() in ("clean", "all", "install"):
             continue
-        for line in lines:
-            if re.search(rf"\b(?:g\+\+|gcc)\b.*-o\s*{tgt}\b", line):
-                result["run"].append(f"./{tgt}")
-                break
+        # Look for g++ -o <target> following the target definition
+        pattern = rf"{tgt}:[\s\S]*?\n\s*(?:g\+\+|gcc)[^\n]*-o\s+{tgt}\b"
+        if re.search(pattern, content, re.IGNORECASE):
+            result["run"].append(f"./{tgt}")
 
     if result["run"]:
         result["type"] = "package"
     elif any("lib" in t for t in result["targets"]):
         result["type"] = "library"
 
-    # 3. Find source files
+    # 3. Extract source files
     result["source_files"] = re.findall(r"\b([\w\/\.-]+\.(?:cpp|cc|cxx|c))\b", content)
 
-    # 4. Heuristically extract linked libraries via -l<lib>
-    linked_libs = re.findall(r"\-l(\w+)", content)
-    result["dependencies"] = sorted(set(linked_libs))
+    # 4. Extract linked libraries
+    result["dependencies"] = sorted(set(re.findall(r"-l(\w+)", content)))
 
     return result
