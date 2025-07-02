@@ -1,5 +1,5 @@
-#include "catch.hpp"
+#include "catch2/catch.hpp"
 
-TEST_CASE("Simple catch test") {
-    REQUIRE(2 * 2 == 4);
+TEST_CASE("Example test") {
+    REQUIRE(1 + 1 == 2);
 }
