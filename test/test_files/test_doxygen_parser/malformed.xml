@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<!-- Missing closing tags on purpose -->
+<doxygen>
+  <compounddef kind="file">
+    <compoundname>broken.cpp</compoundname>
+    <sectiondef kind="func">
+      <memberdef kind="function">
+        <type>int</type>
+        <name>broken</name>
+    <!-- forgot to close memberdef / sectiondef / compounddef -->
+</doxygen>

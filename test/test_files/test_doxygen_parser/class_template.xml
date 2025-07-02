@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<doxygen>
+  <compounddef kind="class">
+    <compoundname>TemplateClass&lt;T&gt;</compoundname>
+    <sectiondef kind="public-func">
+      <memberdef kind="function">
+        <type>T</type>
+        <name>getValue</name>
+        <briefdescription>
+          <para>Get the stored value.</para>
+        </briefdescription>
+      </memberdef>
+    </sectiondef>
+  </compounddef>
+</doxygen>

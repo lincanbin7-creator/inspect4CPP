@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<doxygen>
+  <compounddef kind="class">
+    <compoundname>MyClass</compoundname>
+    <briefdescription>
+      <para>Brief for MyClass.</para>
+    </briefdescription>
+    <detaileddescription>
+      <para>Detailed docs for MyClass.</para>
+    </detaileddescription>
+    <sectiondef kind="public-func">
+      <memberdef kind="function">
+        <type>void</type>
+        <name>doSomething</name>
+        <param>
+          <type>float</type><declname>x</declname>
+        </param>
+        <briefdescription>
+          <para>Does something important.</para>
+        </briefdescription>
+        <detaileddescription>
+          <para>Full explanation of doSomething.</para>
+        </detaileddescription>
+      </memberdef>
+    </sectiondef>
+  </compounddef>
+</doxygen>

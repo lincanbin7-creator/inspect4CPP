@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<doxygen>
+  <compounddef kind="file">
+    <compoundname>foo.cpp</compoundname>
+    <sectiondef kind="func">
+      <memberdef kind="function">
+        <type>int</type>
+        <name>foo</name>
+        <param>
+          <type>int</type><declname>a</declname>
+        </param>
+        <briefdescription>
+          <para>Compute foo</para>
+        </briefdescription>
+        <detaileddescription>
+          <para>Long description of foo.</para>
+        </detaileddescription>
+      </memberdef>
+      <memberdef kind="function">
+        <type>void</type>
+        <name>bar</name>
+        <briefdescription>
+          <para>Perform bar</para>
+        </briefdescription>
+        <detaileddescription>
+          <para>Long description of bar.</para>
+        </detaileddescription>
+      </memberdef>
+    </sectiondef>
+  </compounddef>
+</doxygen>
