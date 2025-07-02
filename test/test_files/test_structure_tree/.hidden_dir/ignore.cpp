@@ -1,0 +1,1 @@
+// this file should be ignored because it's in a hidden directory

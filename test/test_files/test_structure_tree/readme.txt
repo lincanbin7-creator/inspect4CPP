@@ -1,0 +1,1 @@
+This is a readme file. It should not be included in the filtered result.
