@@ -7,6 +7,7 @@ src/inspect4cpp/analyzers/__pycache__/
 src/inspect4cpp/core/__pycache__/
 src/inspect4cpp/cli/__pycache__/
 src/inspect4cpp/utils/__pycache__/
+web/modules/__pycache__/
 test/__pycache__/
 outputs/
 build/
