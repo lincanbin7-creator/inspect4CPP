@@ -244,21 +244,20 @@ def print_ast(cursor, indent=0, max_depth=None, filter_kinds=None, output=None):
         filter_kinds (set[CursorKind], optional): If provided, only nodes matching these kinds are printed.
                                                   All nodes are still traversed to reach matching children.
         output (file-like, optional): If provided, output will be written here instead of stdout.
-
-    Notes:
-        - Nodes not in `filter_kinds` are skipped from display, but their children are still processed.
-        - If `filter_kinds` is None or empty, all nodes are printed.
     """
-    # Stop recursion if depth limit is reached
     if max_depth is not None and indent > max_depth:
         return
 
-    # Decide whether to print this node
     should_print = not filter_kinds or cursor.kind in filter_kinds
 
     if should_print:
         location = cursor.location
-        loc_str = f" [{location.file}:{location.line}]" if location.file else ""
+        if location.file:
+            filename = os.path.basename(str(location.file))
+            loc_str = f" [{filename}:{location.line}]"
+        else:
+            loc_str = ""
+
         node_str = f"[{cursor.kind.name}] {cursor.spelling or '<anonymous>'}{loc_str}"
         line = "  " * indent + node_str
         if output:
@@ -266,7 +265,6 @@ def print_ast(cursor, indent=0, max_depth=None, filter_kinds=None, output=None):
         else:
             print(line)
 
-    # Always recurse into children, even if this node isn't printed
     for child in cursor.get_children():
         print_ast(child, indent + 1, max_depth=max_depth, filter_kinds=filter_kinds, output=output)
 
