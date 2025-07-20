@@ -55,7 +55,7 @@ def extract_function_body_features(project_path: str) -> Dict[str, List[Dict[str
                             }
                             for arg in cursor.get_arguments()
                         ],
-                        "source": get_source_segment(cursor)
+                        # "source": get_source_segment(cursor)
                     }
                     functions.append(func_data)
 
