@@ -38,7 +38,7 @@ def render_body_detector_module():
         1. Upload a `.cpp` file or `.zip` archive
         2. (Optional) Enter Clang compilation flags, e.g. `-std=c++17`
         3. Select output display format (JSON or HTML)
-        4. Click "Start"
+        4. Click "Start Analysis"
         5. View the extracted metadata and download as needed
 
         **Notes:**
@@ -52,7 +52,7 @@ def render_body_detector_module():
     show_json = st.checkbox("Show JSON result")
     show_html = st.checkbox("Show HTML report")
 
-    if uploaded_file and st.button("Start"):
+    if uploaded_file and st.button("Start Analysis"):
         with tempfile.TemporaryDirectory() as tmpdir:
             input_path = os.path.join(tmpdir, uploaded_file.name)
             with open(input_path, "wb") as f:
