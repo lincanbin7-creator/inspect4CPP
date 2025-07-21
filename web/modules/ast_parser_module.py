@@ -120,8 +120,6 @@ def render_ast_parser_module():
                         output=out
                     )
                     ast_text = out.getvalue()
-                    st.code(ast_text)
-
                     st.download_button(
                         label=f"Download AST Text - {display_name}",
                         data=ast_text,
@@ -129,3 +127,4 @@ def render_ast_parser_module():
                         mime="text/plain",
                         key=f"download_ast_{idx}"
                     )
+                    st.code(ast_text)
