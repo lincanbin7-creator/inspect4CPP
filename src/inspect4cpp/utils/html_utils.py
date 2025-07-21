@@ -21,7 +21,6 @@ def json_output_to_html(data: Dict[str, Any], output_path: Optional[str] = None)
         "<!DOCTYPE html>\n<html>\n<head>\n"
         "<meta charset='UTF-8'>\n"
         "</head>\n<body>\n"
-        "<h1>Extraction Result</h1>\n"
         f"{json2html.convert(json=data)}\n"
         "</body>\n</html>"
     )
