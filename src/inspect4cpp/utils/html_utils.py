@@ -32,6 +32,48 @@ def json_output_to_html(data: Dict[str, Any], output_path: Optional[str] = None)
 
     return html_content
 
+def json_output_to_html_with_titles(data: Dict[str, Any], output_path: Optional[str] = None) -> str:
+    """
+    Convert a call graph dictionary to an HTML table with column titles ("Caller" and "Callee(s)"),
+    using json2html for formatting and matching the original HTML style.
+
+    Args:
+        data (dict): A dict like {caller: [callee1, callee2, ...]}.
+        output_path (str, optional): If provided, the HTML will be written to this file path.
+
+    Returns:
+        str: The generated HTML string with a header row.
+    """
+    # Generate initial HTML from json
+    raw_html = json2html.convert(json=data)
+
+    # Inject custom header: <th>Caller</th><th>Callee(s)</th>
+    # Replace only the first <table border="1"> with a version that includes thead
+    if "<table border=" in raw_html:
+        raw_html = raw_html.replace(
+            "<table border=\"1\">",
+            (
+                "<table border=\"1\">\n"
+                "<thead><tr><th>Caller</th><th>Callee(s)</th></tr></thead>"
+            ),
+            1
+        )
+
+    html_content = (
+        "<!DOCTYPE html>\n<html>\n<head>\n"
+        "<meta charset='UTF-8'>\n"
+        "</head>\n<body>\n"
+        f"{raw_html}\n"
+        "</body>\n</html>"
+    )
+
+    if output_path:
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
+        with open(output_path, "w", encoding="utf-8") as f:
+            f.write(html_content)
+
+    return html_content
+
 def render_project_info_html(info: Dict[str, any], output_path: Optional[str] = None) -> str:
     """
     Generate an HTML report for project-level metadata, including README, license, and stars.
