@@ -1,3 +1,0 @@
-from modules.ast_parser_module import render_ast_parser_module
-
-render_ast_parser_module()
