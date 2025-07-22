@@ -1,26 +1,44 @@
 from clang.cindex import CursorKind
 
-
 def extract_call_graph(cursor):
     """
-    Traverse the AST and extract caller-callee relationships in a C++ source file.
+    Traverse the AST (Abstract Syntax Tree) and extract caller–callee relationships 
+    from a C++ source file using libclang.
 
-    This function handles free functions, member functions, recursive calls,
-    and uses semantic parent to build fully qualified names (e.g., ClassName::method).
+    This function supports:
+    - Free functions
+    - Member functions (methods)
+    - Constructors and destructors
+    - Recursive function calls
+    - Fully qualified names using semantic parent traversal
 
     Args:
-        cursor (clang.cindex.Cursor): Root AST cursor, typically from TranslationUnit.
+        cursor (clang.cindex.Cursor): Root AST cursor, typically from a TranslationUnit.
 
     Returns:
-        dict: Mapping from caller function names to list of called functions.
-              Example: { "main": ["foo"], "foo": ["bar"], "bar": [] }
+        Dict[str, List[str]]: A dictionary mapping each fully qualified caller name 
+        to a list of fully qualified callee names.
+
+        Example:
+            {
+                "main": ["foo", "bar"],
+                "foo": ["baz"],
+                "bar": []
+            }
     """
-    call_map = {}
+    call_map = {}  # Maps caller -> list of callees
     current_function = None
 
     def get_qualified_name(node):
         """
-        Build fully qualified name using semantic parents.
+        Construct the fully qualified name of a declaration or reference by 
+        walking up through semantic parents (e.g., namespace/class scopes).
+
+        Args:
+            node (clang.cindex.Cursor): AST node to resolve.
+
+        Returns:
+            str: Fully qualified name like 'MyNamespace::MyClass::method'.
         """
         names = []
         while node and node.kind != CursorKind.TRANSLATION_UNIT:
@@ -38,9 +56,16 @@ def extract_call_graph(cursor):
         return "::".join(names)
 
     def visit(node):
+        """
+        Recursively visit AST nodes to detect function definitions and 
+        function call expressions.
+
+        For each function, we track its callees and store the mapping.
+        """
         nonlocal current_function
 
         if node.kind in (CursorKind.FUNCTION_DECL, CursorKind.CXX_METHOD):
+            # Entering a new function definition
             prev_function = current_function
             current_function = get_qualified_name(node)
 
@@ -50,14 +75,14 @@ def extract_call_graph(cursor):
             for child in node.get_children():
                 visit(child)
 
-            current_function = prev_function
+            current_function = prev_function  # Restore previous scope
 
         elif node.kind == CursorKind.CALL_EXPR:
             if current_function:
+                # Try to resolve the name of the callee
                 callee = (
                     get_qualified_name(node.referenced)
-                    if node.referenced
-                    else "<unknown>"
+                    if node.referenced else "<unknown>"
                 )
                 call_map.setdefault(current_function, []).append(callee)
 
@@ -65,8 +90,10 @@ def extract_call_graph(cursor):
                 visit(child)
 
         else:
+            # Continue walking the AST
             for child in node.get_children():
                 visit(child)
 
+    # Start AST traversal
     visit(cursor)
     return call_map
