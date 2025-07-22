@@ -1,9 +1,8 @@
-from clang.cindex import Cursor, CursorKind, AccessSpecifier
+from clang.cindex import Cursor, CursorKind, AccessSpecifier, Index
 from typing import Dict, Any, List, Optional, Tuple
 import logging
 
 logger = logging.getLogger(__name__)
-
 
 def extract_functions(cursor: Cursor, file_path: Optional[str] = None) -> Dict[str, Dict[str, Any]]:
     """
@@ -142,3 +141,37 @@ def extract_functions(cursor: Cursor, file_path: Optional[str] = None) -> Dict[s
 
     visit(cursor)
     return functions
+
+def extract_functions_from_file(
+    filepath: str,
+    clang_args: List[str] = [],
+    base_dir: str = ""
+) -> Dict[str, Dict[str, Any]]:
+    """
+    Parse a single C++ source file and extract function-level metadata using Clang AST.
+
+    This wrapper initializes the Clang parser, parses the file, and delegates AST traversal
+    to the extract_functions() method.
+
+    Args:
+        filepath (str): Absolute or relative path to the C++ source file (.cpp, .h, etc.).
+        clang_args (List[str]): Optional compilation flags for Clang (e.g., ['-std=c++17', '-Iinclude']).
+        base_dir (str): Optional base path used for formatting location paths (currently unused here).
+
+    Returns:
+        Dict[str, Dict[str, Any]]: A dictionary mapping function names to their metadata, including:
+            - Arguments
+            - Return types
+            - Documentation
+            - Calls and returns
+            - Location information
+            - Access specifiers
+    """
+    index = Index.create()
+
+    try:
+        tu = index.parse(filepath, args=clang_args)
+        return extract_functions(tu.cursor, file_path=filepath)
+    except Exception as e:
+        print(f"[ERROR] Failed to parse {filepath}: {e}")
+        return {}
