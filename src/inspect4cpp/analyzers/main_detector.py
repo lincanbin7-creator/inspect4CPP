@@ -46,7 +46,8 @@ def detect_main_functions(project_path: str) -> dict:
                     })
 
             if mains:
-                result[path] = mains
+                relpath = os.path.relpath(path, start=project_path)
+                result[relpath] = mains
         except Exception as e:
             print(f"[WARN] Failed to parse {path}: {e}")
 
