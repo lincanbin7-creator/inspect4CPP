@@ -1,57 +1,62 @@
 """
 Module: software_type_detector
 
-Analyze a repository directory and classify its “software type” as one of:
+Classify a repository as one of:
   - "library": contains library targets or packages without executables
   - "application": defines executables or scripts intended for direct execution
   - "package": language-specific package (e.g., Python package, Node.js package)
   - "script": standalone script files with a shebang (#!/...)
   - "unknown": unable to determine category
 
-Detection is performed via a series of heuristics in priority order:
-  1. CMakeLists.txt: look for add_executable → application, add_library → library
-  2. Makefile: parse for run targets → application; library-like targets → library
-  3. package.json: presence of "bin" field → application; otherwise → package
-  4. setup.py or pyproject.toml → package
-  5. Top-level .py/.sh files with shebang → script
-  6. Fallback → unknown
+Heuristics (in order of priority):
+  1. CMakeLists.txt: check for add_executable or add_library
+  2. Makefile: parse for run or library-style targets
+  3. package.json: bin field or general structure
+  4. setup.py / pyproject.toml: Python package
+  5. Top-level .py or .sh scripts with shebang
+  6. Fallback to unknown
 """
 
 import os
 import re
 import json
-from typing import Dict
+from typing import Dict, Optional
 
 from inspect4cpp.analyzers.build_parser import parse_makefile_project
 
 
-def classify_repo_type(path: str) -> str:
+def find_file_recursive(root: str, filename: str) -> Optional[str]:
     """
-    Classify the type of a repository based on its file contents.
+    Recursively search for a file by name starting from root directory.
 
     Args:
-        path (str): Path to the root directory of the repository.
+        root (str): Root directory to search from.
+        filename (str): Target file name to locate.
 
     Returns:
-        str: One of ['library', 'application', 'package', 'script', 'unknown'].
-
-    Examples:
-        >>> classify_repo_type("/path/to/myapp")
-        'application'
-        >>> classify_repo_type("/path/to/mylib")
-        'library'
-        >>> classify_repo_type("/path/to/python_pkg")
-        'package'
-        >>> classify_repo_type("/path/to/scripts")
-        'script'
-        >>> classify_repo_type("/path/to/empty")
-        'unknown'
+        str | None: Absolute path to the found file, or None if not found.
     """
-    # 1. CMake-based detection
-    cmake_file = os.path.join(path, "CMakeLists.txt")
-    if os.path.isfile(cmake_file):
+    for dirpath, _, files in os.walk(root):
+        if filename in files:
+            return os.path.join(dirpath, filename)
+    return None
+
+
+def classify_repo_type(path: str) -> str:
+    """
+    Classify the type of a repository based on content heuristics.
+
+    Args:
+        path (str): Path to the root of the repository.
+
+    Returns:
+        str: One of ['application', 'library', 'package', 'script', 'unknown']
+    """
+    # 1. CMakeLists.txt → application or library
+    cmake_path = find_file_recursive(path, "CMakeLists.txt")
+    if cmake_path:
         try:
-            content = open(cmake_file, encoding="utf-8", errors="ignore").read()
+            content = open(cmake_path, encoding="utf-8", errors="ignore").read()
         except Exception:
             content = ""
         if re.search(r"\badd_executable\s*\(", content):
@@ -59,55 +64,63 @@ def classify_repo_type(path: str) -> str:
         if re.search(r"\badd_library\s*\(", content):
             return "library"
 
-    # 2. Makefile-based detection
-    makefile = os.path.join(path, "Makefile")
-    if os.path.isfile(makefile):
-        result = parse_makefile_project(path)
+    # 2. Makefile → application or library
+    makefile_path = find_file_recursive(path, "Makefile")
+    if makefile_path:
+        result = parse_makefile_project(os.path.dirname(makefile_path))
         if isinstance(result, dict):
-            # If any run targets detected, treat as application
             run_targets = result.get("run", [])
             if run_targets:
                 return "application"
-            # If library-like targets, treat as library
             targets = result.get("targets", [])
             if any(t.lower().startswith("lib") for t in targets):
                 return "library"
 
-    # 3. Node.js package detection
-    pkg_json = os.path.join(path, "package.json")
-    if os.path.isfile(pkg_json):
+    # 3. Node.js → package or application
+    pkg_path = find_file_recursive(path, "package.json")
+    if pkg_path:
         try:
-            pkg = json.load(open(pkg_json, encoding="utf-8"))
+            pkg = json.load(open(pkg_path, encoding="utf-8"))
         except Exception:
             pkg = {}
-        # "bin" field indicates an executable CLI package
         if isinstance(pkg, dict) and pkg.get("bin"):
             return "application"
-        # Otherwise, Node.js package
         return "package"
 
     # 4. Python package detection
-    if (
-        os.path.isfile(os.path.join(path, "setup.py"))
-        or os.path.isfile(os.path.join(path, "pyproject.toml"))
-    ):
+    if find_file_recursive(path, "setup.py") or find_file_recursive(path, "pyproject.toml"):
         return "package"
 
-    # 5. Script detection by shebang in top-level .py/.sh files
+    # 5. Script: .py or .sh with shebang in top-level
     try:
-        for fname in os.listdir(path):
-            ext = os.path.splitext(fname)[1].lower()
-            if ext not in (".py", ".sh"):
-                continue
-            full = os.path.join(path, fname)
-            if not os.path.isfile(full):
-                continue
-            with open(full, encoding="utf-8", errors="ignore") as f:
-                first_line = f.readline()
-            if first_line.startswith("#!"):
-                return "script"
+        for dirpath, _, files in os.walk(path):
+            for fname in files:
+                ext = os.path.splitext(fname)[1].lower()
+                if ext not in (".py", ".sh"):
+                    continue
+                full_path = os.path.join(dirpath, fname)
+                try:
+                    with open(full_path, encoding="utf-8", errors="ignore") as f:
+                        first_line = f.readline()
+                    if first_line.startswith("#!"):
+                        return "script"
+                except Exception:
+                    continue
     except Exception:
         pass
 
     # 6. Fallback
     return "unknown"
+
+
+def detect_software_type(path: str) -> Dict[str, str]:
+    """
+    Wrapper for classifying and returning software type as a dictionary.
+
+    Args:
+        path (str): Path to the repository.
+
+    Returns:
+        dict: Example: {"type": "application"}
+    """
+    return {"type": classify_repo_type(path)}
