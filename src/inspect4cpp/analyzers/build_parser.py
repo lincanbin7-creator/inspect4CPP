@@ -52,6 +52,8 @@ def parse_cmake_project(project_dir: str) -> dict:
     exe_targets = re.findall(r"add_executable\s*\(\s*([^\s\)]+)", content, re.IGNORECASE)
     lib_targets = re.findall(r"add_library\s*\(\s*([^\s\)]+)", content, re.IGNORECASE)
 
+    # Remove targets that contain variable references like ${...}
+    exe_targets = [name for name in exe_targets if not re.search(r"\$\{.*?\}", name)]
     result["run"] = sorted({f"./{name}" for name in exe_targets})
 
     if exe_targets:
