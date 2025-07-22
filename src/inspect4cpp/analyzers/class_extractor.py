@@ -1,48 +1,65 @@
+import os
 from clang.cindex import Cursor, CursorKind, AccessSpecifier
 from typing import List, Dict, Any
 
-def extract_classes(cursor: Cursor) -> List[Dict[str, Any]]:
+def extract_classes(cursor: Cursor, base_dir: str = "") -> List[Dict[str, Any]]:
     """
-    Recursively traverse a Clang AST to collect detailed information on all
-    class, struct, and template-class declarations.
+    Recursively traverse the Clang AST to extract metadata from all class-like declarations
+    (classes, structs, class templates) found in the given C++ source file.
 
-    For each discovered class-like entity, this function extracts:
-      - 'name'         : the class or struct name
-      - 'location'     : source location in "file:line" format
-      - 'is_template'  : True if this is a class template
-      - 'bases'        : list of base-class type names
-      - 'access'       : the access specifier of the class itself (if nested)
-      - 'doc'          : raw Doxygen or other comment attached to the declaration
-      - 'methods'      : a list of method dictionaries, each containing:
-            - name, parameters (name+type), return_type (if any)
-            - access specifier, is_static, is_virtual, is_const, is_pure_virtual
-            - doc, location
-      - 'members'      : a list of field dictionaries, each containing:
-            - name, type, access specifier, doc, location
+    This function builds structured information for each class, capturing:
+    - Name, source location (with relative paths if `base_dir` provided)
+    - Template status, documentation comments, and access specifier
+    - Base classes, member functions, and data members with rich attributes
 
     Args:
-        cursor (clang.cindex.Cursor):
-            Root of the AST (usually TranslationUnit.cursor).
+        cursor (clang.cindex.Cursor): The root AST node (typically TranslationUnit.cursor)
+        base_dir (str): Optional base path to strip from absolute file paths for location reporting
 
     Returns:
-        List[Dict[str,Any]]:
-            One dict per class/struct/template found.
+        List[Dict[str, Any]]: A list of dictionaries, each describing a class/struct/template definition.
     """
     classes: List[Dict[str, Any]] = []
 
     def get_raw_comment(node: Cursor) -> str | None:
-        """Return the raw comment (Doxygen, etc.) stripped and normalized."""
+        """
+        Return the raw documentation comment associated with a node, if any.
+        Strips whitespace and normalizes line endings.
+
+        Args:
+            node (Cursor): The AST node to inspect
+
+        Returns:
+            str | None: The raw comment string or None if not present
+        """
         raw = node.raw_comment
         if raw:
-            # Normalize Windows CRLF to LF
             return raw.strip().replace('\r\n', '\n')
         return None
 
-    def format_loc(loc) -> str:
-        """Format a SourceLocation as 'filename:line'."""
-        return f"{loc.file}:{loc.line}" if loc.file else "unknown"
+    def format_loc(loc, base_dir: str = "") -> str:
+        """
+        Format a Clang SourceLocation into a 'relative_path:line' or 'filename:line' string.
 
-    # We treat CLASS_DECL, STRUCT_DECL, and CLASS_TEMPLATE uniformly.
+        Args:
+            loc: The Clang SourceLocation object
+            base_dir (str): Base directory to calculate relative path from (optional)
+
+        Returns:
+            str: A human-readable file location string
+        """
+        if loc.file:
+            abs_path = str(loc.file)
+            if base_dir:
+                try:
+                    rel_path = os.path.relpath(abs_path, start=base_dir)
+                except ValueError:
+                    rel_path = abs_path
+            else:
+                rel_path = os.path.basename(abs_path)
+            return f"{rel_path}:{loc.line}"
+        return "unknown"
+
     SUPPORTED_CLASS_KINDS = {
         CursorKind.CLASS_DECL,
         CursorKind.STRUCT_DECL,
@@ -50,42 +67,43 @@ def extract_classes(cursor: Cursor) -> List[Dict[str, Any]]:
     }
 
     def visit(node: Cursor):
-        # Skip any node that isn’t a class/struct/template declaration
+        """
+        Recursively visit AST nodes and collect information for each supported class declaration.
+        """
         if node.kind not in SUPPORTED_CLASS_KINDS or not node.spelling:
             for c in node.get_children():
                 visit(c)
             return
 
-        # We have a class-like node
         class_info: Dict[str, Any] = {
             "name": node.spelling,
-            "location": format_loc(node.location),
+            "location": format_loc(node.location, base_dir),
             "is_template": (node.kind == CursorKind.CLASS_TEMPLATE),
             "bases": [],
             "methods": [],
             "members": [],
         }
 
-        # Attach class-level comment if present
+        # Attach class-level documentation
         cdoc = get_raw_comment(node)
         if cdoc:
             class_info["doc"] = cdoc
 
-        # If nested, record its own access specifier
+        # Include access specifier if this is a nested class
         if node.access_specifier != AccessSpecifier.INVALID:
             class_info["access"] = str(node.access_specifier)
 
-        # Iterate direct children for bases, methods, and fields
+        # Process direct children: base specifiers, methods, fields
         for child in node.get_children():
             kind = child.kind
 
-            # Inheritance list
+            # Inheritance (base class)
             if kind == CursorKind.CXX_BASE_SPECIFIER:
                 base_name = child.type.spelling
                 if base_name:
                     class_info["bases"].append(base_name)
 
-            # Member functions, constructors, destructors
+            # Member function or constructor/destructor
             elif kind in (
                 CursorKind.CXX_METHOD,
                 CursorKind.CONSTRUCTOR,
@@ -98,13 +116,14 @@ def extract_classes(cursor: Cursor) -> List[Dict[str, Any]]:
                         for arg in child.get_arguments()
                     ],
                     "access": str(child.access_specifier),
-                    "location": format_loc(child.location),
+                    "location": format_loc(child.location, base_dir),
                 }
-                # Capture return type when available
+
+                # Optional return type (constructors don’t have one)
                 if child.result_type:
                     method["return_type"] = child.result_type.spelling
 
-                # Qualifiers
+                # Attach qualifiers
                 if getattr(child, "is_virtual_method", lambda: False)():
                     method["is_virtual"] = True
                 if getattr(child, "is_static_method", lambda: False)():
@@ -114,20 +133,20 @@ def extract_classes(cursor: Cursor) -> List[Dict[str, Any]]:
                 if getattr(child, "is_pure_virtual_method", lambda: False)():
                     method["is_pure_virtual"] = True
 
-                # Attach comment if present
+                # Attach documentation
                 mdoc = get_raw_comment(child)
                 if mdoc:
                     method["doc"] = mdoc
 
                 class_info["methods"].append(method)
 
-            # Field declarations
+            # Data members (fields)
             elif kind == CursorKind.FIELD_DECL:
                 field: Dict[str, Any] = {
                     "name": child.spelling,
                     "type": child.type.spelling,
                     "access": str(child.access_specifier),
-                    "location": format_loc(child.location),
+                    "location": format_loc(child.location, base_dir),
                 }
                 fdoc = get_raw_comment(child)
                 if fdoc:
@@ -135,13 +154,12 @@ def extract_classes(cursor: Cursor) -> List[Dict[str, Any]]:
 
                 class_info["members"].append(field)
 
-        # Append the collected info
+        # Append this class to results
         classes.append(class_info)
 
-        # Recurse into children for nested classes
+        # Recurse into nested classes
         for c in node.get_children():
             visit(c)
 
-    # Kick off recursion
     visit(cursor)
     return classes
