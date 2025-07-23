@@ -55,8 +55,6 @@ def render_structure_tree_module():
             try:
                 with zipfile.ZipFile(zip_path, "r") as zip_ref:
                     zip_ref.extractall(tmpdir)
-
-                # 👇 Use correct function name here
                 result = build_directory_tree(tmpdir)
 
             except Exception as e:
