@@ -1,24 +1,19 @@
-# modules/test_detector_module.py
 """
-Test Detector Module for inspect4C++
+test_detector_module.py
 
-This Streamlit module provides an interface for detecting unit-test files and frameworks in a C/C++ project.
+This module defines the Streamlit interface for the Test Detector component of inspect4C++.
 
-Features:
-- Upload a ZIP archive of a C/C++ project
-- Detect test-related source files and infer their test framework(s)
-- Preview or download results in JSON and HTML formats
+It enables users to:
+- Upload a zipped C/C++ project archive
+- Automatically detect test-related source files and frameworks
+- Preview or download the detection results in JSON and HTML formats
 
-Core dependencies:
-- `inspect4cpp.analyzers.test_detector.detect_tests_in_project` for scanning and detection
-- `inspect4cpp.utils.html_utils.json_output_to_html` for HTML report generation
+Detection is powered by:
+- `inspect4cpp.analyzers.test_detector.detect_tests_in_project` for scanning
+- `inspect4cpp.utils.html_utils.json_output_to_html` for rendering HTML reports
 
-Usage example:
-```python
-from modules.test_detector_module import render_test_detector_module
-# In your Streamlit app:
-render_test_detector_module()
-```
+Supported frameworks include:
+- GoogleTest, Catch2, Boost.Test, Doctest, QtTest, CppUTest, Criterion, Unity, and custom macros
 """
 
 import os
@@ -56,7 +51,7 @@ def render_test_detector_module():
             **Steps to Use:**
             1. Upload a `.zip` archive of your C/C++ project
             2. (Optional) Check “Show JSON result” and/or “Show HTML report” to preview outputs
-            3. Click Start Analysis
+            3. Click "Start Analysis"
             4. View results below or download the JSON/HTML report
 
             **Output Fields:**
@@ -68,7 +63,7 @@ def render_test_detector_module():
             """
         )
 
-    uploaded_file = st.file_uploader("Upload a zipped C++ project (.zip)", type=["zip"])
+    uploaded_file = st.file_uploader("Upload a .zip archive", type=["zip"])
     show_json = st.checkbox("Show JSON result")
     show_html = st.checkbox("Show HTML report")
 
