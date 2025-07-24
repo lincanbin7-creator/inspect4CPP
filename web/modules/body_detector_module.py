@@ -62,7 +62,7 @@ def render_body_detector_module():
 
     # Upload and user inputs
     uploaded_file = st.file_uploader(
-        "Upload a .cpp file or .zip archive",
+        "Upload a .cpp file or a .zip archive",
         type=["cpp", "zip"],
         key="body_detector_uploader",
     )

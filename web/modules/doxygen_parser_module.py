@@ -12,7 +12,7 @@ Typical use case:
 - Developers who document their C++ code with Doxygen and want a lightweight viewer
   for summarized class/function metadata in web UI.
 
-Key Dependencies:
+Components Used:
 - `inspect4cpp.analyzers.doxygen_parser.parse_doxygen_xml`
 - `inspect4cpp.utils.html_utils.json_output_to_html`
 """
@@ -58,7 +58,7 @@ def render_doxygen_parser_module():
         2. Run Doxygen to generate the XML output (typically saved in an `xml/` folder)
         3. Zip the entire `xml/` folder
         4. Upload the `.zip` archive
-        5. Click **Start Analysis**
+        5. Click “Start Analysis”
         6. Choose between JSON or HTML format to view or download the results
 
         **Notes:**

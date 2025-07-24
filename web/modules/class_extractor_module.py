@@ -38,8 +38,7 @@ def render_class_extractor_module():
     struct definitions. Supports both individual `.cpp` files and zipped collections.
     """
     st.markdown(
-        "<h2 style='text-align: center;'>Class Extractor</h2>",
-        unsafe_allow_html=True
+        "<h2 style='text-align: center;'>Class Extractor</h2>", unsafe_allow_html=True
     )
 
     # Collapsible user guide section
@@ -66,7 +65,7 @@ def render_class_extractor_module():
 
     # File upload control (only .cpp and .zip accepted)
     uploaded_file = st.file_uploader(
-        "Upload a .cpp file or .zip archive",
+        "Upload a .cpp file or a .zip archive",
         type=["cpp", "zip"],
         key="class_extractor_uploader",
     )

@@ -9,7 +9,7 @@ This component enables users to:
 - Preview results in JSON or HTML format
 - Download structured metadata for documentation or analysis
 
-Key Dependencies:
+Components Used:
 - `inspect4cpp.analyzers.function_extractor.extract_functions_from_file`
 - `inspect4cpp.utils.file_utils.collect_cpp_files`
 - `inspect4cpp.utils.html_utils.json_output_to_html`
@@ -65,7 +65,7 @@ def render_function_extractor_module():
 
     # File uploader
     uploaded_file = st.file_uploader(
-        "Upload a .cpp, .h, .hpp file or .zip archive", type=["cpp", "h", "hpp", "zip"]
+        "Upload a .cpp/.h/.hpp file or a .zip archive", type=["cpp", "h", "hpp", "zip"]
     )
 
     # Optional Clang flags input

@@ -1,7 +1,7 @@
 """
 build_parser_module.py
 
-This module implements the Streamlit interface for inspecting C++ build configuration files 
+This module implements the Streamlit interface for inspecting C++ build configuration files
 (CMakeLists.txt or Makefile) using inspect4C++. It allows users to:
 
 - Upload a `.zip` archive containing a C++ project
@@ -85,9 +85,7 @@ def render_build_parser_module():
 
     # Upload control
     uploaded_file = st.file_uploader(
-        "Upload a .zip archive",
-        type=["zip"],
-        key="build_parser_uploader"
+        "Upload a .zip archive", type=["zip"], key="build_parser_uploader"
     )
 
     # Output format checkboxes

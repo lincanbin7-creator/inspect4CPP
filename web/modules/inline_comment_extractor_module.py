@@ -13,7 +13,7 @@ Features:
 Components Used:
 - Developers who want to review or extract inline documentation in structured form
 
-Key Dependencies:
+Components Used:
 - `inspect4cpp.analyzers.inline_comment_extractor.extract_comments_from_files`
 - `inspect4cpp.utils.file_utils.collect_cpp_files`
 - `inspect4cpp.utils.html_utils.json_output_to_html`

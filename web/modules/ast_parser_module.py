@@ -77,7 +77,7 @@ def render_ast_parser_module():
 
     # File upload UI
     uploaded_file = st.file_uploader(
-        "Upload a .cpp file or .zip archive", type=["cpp", "zip"]
+        "Upload a .cpp file or a .zip archive", type=["cpp", "zip"]
     )
     clang_args_input = st.text_input(
         "Clang compilation flags (e.g. -std=c++17 -Iinclude)", value=""
