@@ -1,18 +1,35 @@
+"""
+doxygen_parser.py
+
+This module parses Doxygen-generated XML files to extract structured documentation
+for classes and functions, including parameters, return types, and descriptions.
+
+It supports:
+- Class and struct definitions (with methods and member info)
+- File-level (non-member) functions
+- Brief and detailed descriptions
+- Parameter types and names
+- Access modifiers (public/protected/private)
+"""
+
 import os
+import logging
 import xml.etree.ElementTree as ET
+
+logging.basicConfig(level=logging.INFO)
 
 
 def parse_doxygen_xml(xml_dir):
     """
     Parse all Doxygen XML files in a directory to extract structured documentation.
 
-    :param xml_dir: Path to the directory where Doxygen XML files are stored.
-    :return: Dictionary with 'functions' and 'classes' documentation.
+    Args:
+        xml_dir (str): Path to the directory where Doxygen XML files are stored.
+
+    Returns:
+        dict: Dictionary with 'functions' and 'classes' documentation.
     """
-    documentation = {
-        "functions": {},
-        "classes": {}
-    }
+    documentation = {"functions": {}, "classes": {}}
 
     for filename in os.listdir(xml_dir):
         if not filename.endswith(".xml"):
@@ -25,25 +42,32 @@ def parse_doxygen_xml(xml_dir):
 
             for compound in root.findall(".//compounddef"):
                 kind = compound.attrib.get("kind")
-                if kind == "class":
+                if kind in ("class", "struct"):
                     class_name = compound.findtext("compoundname")
                     documentation["classes"][class_name] = extract_class(compound)
                 elif kind == "file":
-                    documentation["functions"].update(extract_file_level_functions(compound))
+                    documentation["functions"].update(
+                        extract_file_level_functions(compound)
+                    )
+                # You may extend here for 'namespace', 'enum', etc.
+
         except Exception as e:
-            print(f"[WARN] Failed to parse {filename}: {e}")
+            logging.warning(f"Failed to parse {filename}: {e}")
 
     return documentation
 
 
 def extract_class(compound):
     """
-    Extract documentation from a class compounddef node.
+    Extract documentation from a <compounddef> node representing a class or struct.
+
+    Args:
+        compound (ET.Element): The compounddef element for the class/struct.
+
+    Returns:
+        dict: Dictionary with documentation and method info.
     """
-    class_info = {
-        "doc": extract_description(compound),
-        "methods": {}
-    }
+    class_info = {"doc": extract_description(compound), "methods": {}}
 
     for section in compound.findall("sectiondef"):
         if section.attrib.get("kind", "").endswith("func"):
@@ -57,7 +81,13 @@ def extract_class(compound):
 
 def extract_file_level_functions(compound):
     """
-    Extract top-level (non-class) functions from a file compound.
+    Extract file-level (non-member) functions from a compounddef node.
+
+    Args:
+        compound (ET.Element): The compounddef element for a file.
+
+    Returns:
+        dict: Dictionary of top-level function documentation.
     """
     functions = {}
 
@@ -72,43 +102,65 @@ def extract_file_level_functions(compound):
 
 def extract_function(member):
     """
-    Extract function-level documentation and signature info from a memberdef node.
+    Extract function metadata from a <memberdef> node.
+
+    Args:
+        member (ET.Element): The memberdef element for the function.
+
+    Returns:
+        dict: Dictionary containing documentation, parameters, return type, and access modifier.
     """
     return {
         "doc": extract_description(member),
         "params": extract_parameters(member),
-        "return_type": member.findtext("type", default="")
+        "return_type": member.findtext("type", default=""),
+        "access": member.attrib.get("prot", "public"),
     }
 
 
 def extract_parameters(member):
     """
-    Extract parameter list with name and type.
+    Extract parameters from a function <memberdef> node.
+
+    Args:
+        member (ET.Element): The function member element.
+
+    Returns:
+        list[dict]: List of parameters with name and type.
     """
     params = []
     for param in member.findall("param"):
         param_name = param.findtext("declname") or ""
         param_type = param.findtext("type") or ""
-        params.append({
-            "name": param_name.strip(),
-            "type": param_type.strip()
-        })
+        params.append({"name": param_name.strip(), "type": param_type.strip()})
     return params
 
 
 def extract_description(node):
     """
-    Extract both short (brief) and long (detailed) descriptions from a node.
+    Extract short and long descriptions from a documentation node.
+
+    Args:
+        node (ET.Element): The element containing descriptions.
+
+    Returns:
+        dict: Dictionary with 'short' and 'long' description texts.
     """
     return {
         "short": extract_text_from_para(node.find("briefdescription")),
-        "long": extract_text_from_para(node.find("detaileddescription"))
+        "long": extract_text_from_para(node.find("detaileddescription")),
     }
 
 
 def extract_text_from_para(section):
     """
-    Extract text content from <para> nodes in a section.
+    Extract textual content from <para> nodes inside a section.
+
+    Args:
+        section (ET.Element): The description section (brief/detailed).
+
+    Returns:
+        str: Cleaned-up text content.
     """
     if section is None:
         return ""
@@ -121,4 +173,5 @@ def extract_text_from_para(section):
         for child in p.findall(".//*"):
             if child.text:
                 lines.append(child.text.strip())
+
     return "\n".join(lines).strip()
