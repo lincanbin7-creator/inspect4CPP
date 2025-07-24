@@ -101,7 +101,6 @@ def render_overview_module():
     - **Body Detector**: Retrieve user-defined function bodies and signatures, excluding declarations and `main()`
     - **Call Graph Extractor**: Generate a cross-file call graph visualising internal and nested function calls
     - **Inline Comment Extractor**: Parse inline documentation (e.g., `///`, `/** */`) and link it to relevant declarations
-    - **Doxygen Parser**: Parse Doxygen-generated XML files to extract structured documentation for classes and functions
     """
     )
 
@@ -115,6 +114,7 @@ def render_overview_module():
     - **Test Detector**: Identify and classify test-related files and frameworks such as GoogleTest, Catch2, or Boost.Test
     - **Software Type Detector**: Infer whether the project is a library, application, package, or script using static heuristics
     - **Project Info Extractor**: Summarise project-level statistics including number of classes, functions, and dependencies
+    - **Doxygen Parser**: Parse Doxygen-generated XML files to extract structured documentation for classes and functions
     """
     )
 

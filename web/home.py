@@ -118,12 +118,12 @@ with st.sidebar:
                 "Call Graph Extractor",
                 "Inline Comment Extractor",
                 "Project Info Extractor",
-                "Doxygen Parser",
                 "Build Parser",
                 "Dependencies Extractor",
                 "Structure Tree Generator",
                 "Test Detector",
                 "Software Type Detector",
+                "Doxygen Parser"
             ],
         )
 
@@ -152,8 +152,6 @@ elif nav == "Analysis Modules":
         render_inline_comment_extractor_module()
     elif module == "Project Info Extractor":
         render_project_info_extractor_module()
-    elif module == "Doxygen Parser":
-        render_doxygen_parser_module()
     elif module == "Build Parser":
         render_build_parser_module()
     elif module == "Dependencies Extractor":
@@ -164,3 +162,5 @@ elif nav == "Analysis Modules":
         render_test_detector_module()
     elif module == "Software Type Detector":
         render_software_type_detector_module()
+    elif module == "Doxygen Parser":
+        render_doxygen_parser_module()
