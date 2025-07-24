@@ -1,4 +1,18 @@
-# modules/body_detector_module.py
+"""
+body_detector_module.py
+
+This module provides a Streamlit interface for the Body Detector component of inspect4C++.
+
+Features:
+- Upload C++ source files individually or as a .zip archive
+- Specify optional Clang compilation flags (e.g. -std=c++17, -I include/)
+- Automatically extracts metadata of all user-defined (non-main) functions
+- Display and download results in JSON and/or HTML format
+
+Internally, function metadata is extracted using Clang through
+`inspect4cpp.analyzers.body_detector.extract_function_body_features`, and
+rendered as HTML via `inspect4cpp.utils.html_utils.json_output_to_html`.
+"""
 
 import os
 import streamlit as st
@@ -11,88 +25,96 @@ from inspect4cpp.utils.html_utils import json_output_to_html
 
 def render_body_detector_module():
     """
-    Render the Body Detection interface in Streamlit.
+    Render the Body Detector interface in Streamlit.
 
-    This module allows users to:
-    - Upload a single C++ source file (.cpp or .h) or a .zip archive containing multiple files
-    - Optionally provide Clang compilation flags (e.g. -std=c++17)
-    - Extract metadata of all non-main function definitions from the codebase
-    - View and download the formatted metadata in JSON or HTML format
+    Provides a form-based UI for uploading and analyzing C++ files to extract
+    non-main function body metadata.
 
-    Files are parsed using Clang via the extract_function_body_features function,
-    and output formatting is handled via json_output_to_html for HTML rendering.
-    Input validation and guidance are included to support usability and robustness.
+    Functionality:
+    - Accepts single .cpp/.h files or zipped C++ codebases
+    - Accepts optional Clang arguments (e.g. include paths, language standard)
+    - Extracts structured metadata from function definitions (excluding main)
+    - Displays metadata in JSON or HTML formats with download support
     """
     st.markdown(
         "<h2 style='text-align: center;'>Body Detector</h2>", unsafe_allow_html=True
     )
 
+    # Collapsible user guide
     with st.expander("User Guide"):
         st.markdown(
             """
         **Overview:**
-        - This page allows you to extract structural metadata from non-main C++ functions using inspect4C++.
-        - You can upload a single `.cpp` file or a `.zip` archive containing multiple C++ files.
+        - Extract structural metadata from user-defined (non-main) C++ functions.
+        - Supports single file upload or zipped multiple-file projects.
 
         **Steps to Use:**
         1. Upload a `.cpp` file or `.zip` archive
         2. (Optional) Enter Clang compilation flags, e.g. `-std=c++17`
-        3. Select output display format (JSON or HTML)
-        4. Click "Start Analysis"
-        5. View the extracted metadata and download as needed
+        3. Select desired output formats (JSON / HTML)
+        4. Click "Start Analysis" to extract and view results
 
         **Notes:**
-        - Ensure that C++ files are placed correctly in the archive structure.
-        - If required, include additional header paths using `-I` in the compilation flags.
-        - This tool excludes the `main()` function and functions only declared in headers.
+        - `main()` and header-only declarations are excluded
+        - Header paths can be specified using `-Ipath`
         """
         )
 
+    # Upload and user inputs
     uploaded_file = st.file_uploader(
-        "Upload a .cpp file or archive (.zip)",
+        "Upload a .cpp file or .zip archive",
         type=["cpp", "zip"],
         key="body_detector_uploader",
     )
     clang_args_input = st.text_input(
         "Clang compilation flags (e.g. -std=c++17 -Iinclude)", value=""
     )
+
+    # Output format options
     show_json = st.checkbox("Show JSON result")
     show_html = st.checkbox("Show HTML report")
 
+    # Trigger analysis
     if uploaded_file and st.button("Start Analysis"):
         with tempfile.TemporaryDirectory() as tmpdir:
             input_path = os.path.join(tmpdir, uploaded_file.name)
+
+            # Save uploaded file temporarily
             with open(input_path, "wb") as f:
                 f.write(uploaded_file.read())
 
+            # Handle archive vs single file
             if input_path.endswith(".zip"):
                 import zipfile
 
                 with zipfile.ZipFile(input_path, "r") as zip_ref:
                     zip_ref.extractall(tmpdir)
+
                 try:
                     filepaths = collect_cpp_files(tmpdir, extensions=(".cpp", ".h"))
                 except ValueError:
                     st.error("No .cpp or .h files found in the uploaded archive.")
                     return
+
                 if not filepaths:
-                    st.error("No .cpp or .h files found in the uploaded archive.")
+                    st.error("No .cpp or .h files found after extraction.")
                     return
             else:
                 if not input_path.endswith((".cpp", ".h")):
-                    st.error(
-                        "Only .cpp or .h files are supported. Please upload a valid file."
-                    )
+                    st.error("Only .cpp or .h files are supported.")
                     return
                 filepaths = [input_path]
 
+            # Parse optional Clang args
             clang_args = clang_args_input.strip().split() if clang_args_input else []
 
             st.info(f"Detected {len(filepaths)} file(s) for analysis")
 
             try:
+                # Perform function body extraction
                 results = extract_function_body_features(tmpdir)
 
+                # Show JSON view and download
                 if show_json:
                     st.subheader("JSON Result")
                     st.download_button(
@@ -104,6 +126,7 @@ def render_body_detector_module():
                     )
                     st.json(results)
 
+                # Show HTML view and download
                 if show_html:
                     st.subheader("HTML Report")
                     html_content = json_output_to_html(results)
