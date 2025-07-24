@@ -1,3 +1,22 @@
+"""
+call_graph_module.py
+
+This module provides a Streamlit interface for extracting and visualizing static function call graphs
+from C++ source code using Clang-based parsing (via inspect4C++).
+
+Features:
+- Supports uploading single `.cpp` or `.zip` archives containing multiple C++ files
+- Optionally specify Clang compilation flags for parsing (e.g., -std=c++17, -Iinclude)
+- Extracts per-file call graphs using `clang.cindex`
+- Merges all call graphs into one unified global call graph
+- Supports JSON and HTML output formats for viewing and download
+
+Components Used:
+- `inspect4cpp.analyzers.call_graph_extractor.extract_call_graph`
+- `inspect4cpp.utils.file_utils.collect_cpp_files`
+- `inspect4cpp.utils.html_utils.json_output_to_html_with_titles`
+"""
+
 import os
 import json
 import tempfile
@@ -28,7 +47,7 @@ def merge_call_graphs(
         for caller, callees in file_graph.items():
             merged.setdefault(caller, []).extend(callees)
 
-    # Deduplicate callees (optional but recommended)
+    # Remove duplicate callees
     for caller in merged:
         merged[caller] = list(set(merged[caller]))
 
@@ -37,95 +56,85 @@ def merge_call_graphs(
 
 def render_call_graph_module():
     """
-    Main Streamlit rendering function for the Call Graph Extractor UI.
+    Render the Call Graph Extractor interface in Streamlit.
 
-    Workflow:
-        1. User uploads a single .cpp file or .zip archive of multiple C++ files
-        2. User specifies Clang compilation flags (e.g. -std=c++17 -Iinclude)
-        3. Each file is parsed via libclang to extract function call relationships
-        4. All call graphs are merged into a unified graph
-        5. User can view or download the result as JSON or HTML
-
-    Uses:
-        - clang.cindex for AST parsing
-        - extract_call_graph() for per-file graph extraction
-        - json_output_to_html() for HTML export
+    Provides users with a UI to:
+    - Upload a `.cpp` or `.zip` archive of C++ source files
+    - Optionally enter Clang compilation flags
+    - Extract static call graphs from source code
+    - Merge and visualize the call graph as JSON or HTML
     """
-    # Page title
     st.markdown(
         "<h2 style='text-align: center;'>Call Graph Extractor</h2>",
         unsafe_allow_html=True,
     )
 
-    # Collapsible user instructions
+    # Usage instructions
     with st.expander("User Guide"):
         st.markdown(
             """
         **Overview:**
-        - This page allows you to extract static call graphs from C++ source code using inspect4C++.
-        - You can upload a single `.cpp` file or a `.zip` archive containing multiple `.cpp`/`.h` files.
+        - Extract static call graphs from C++ source code using inspect4C++.
+        - Upload a `.cpp` file or a `.zip` archive with C++ files (`.cpp`, `.h`).
 
         **Steps to Use:**
-        1. Upload a `.cpp` file or `.zip` archive
-        2. (Optional) Enter Clang compilation flags, e.g. `-std=c++17`
-        3. Choose whether to view the call graph in JSON or HTML format
+        1. Upload your file(s)
+        2. (Optional) Provide Clang compilation flags (e.g., `-std=c++17`)
+        3. Choose output format(s): JSON and/or HTML
         4. Click "Start Analysis"
-        5. View the extracted call graph and download it if needed
+        5. View the merged call graph and download it if needed
 
         **Notes:**
-        - Ensure that C++ files are organized correctly inside the archive.
-        - If your project uses headers from custom directories, include them with `-I` flags.
-
-        **Example Clang Flags:**
-        ```
-        -std=c++17 -Iinclude -Isrc/common
-        ```
+        - Use `-I` flags to specify custom include directories
+        - Output is based on static analysis; function pointers or templates may be missed
         """
         )
 
-    # UI inputs
+    # Upload input
     uploaded_file = st.file_uploader(
         "Upload a .cpp or .zip archive", type=["cpp", "zip"]
     )
-    clang_args_input = st.text_input(
-        "Clang flags (e.g. -std=c++17 -Iinclude)", value="-std=c++17"
-    )
-    show_json = st.checkbox("Show JSON result", value=True)
+    clang_args_input = st.text_input("Clang flags (e.g. -std=c++17 -Iinclude)")
+    show_json = st.checkbox("Show JSON result", value=False)
     show_html = st.checkbox("Show HTML report", value=False)
 
     if uploaded_file and st.button("Start Analysis"):
-        # Create a temporary workspace to extract and process files
         with tempfile.TemporaryDirectory() as tmpdir:
             input_path = os.path.join(tmpdir, uploaded_file.name)
+
+            # Save uploaded file to disk
             with open(input_path, "wb") as f:
                 f.write(uploaded_file.read())
 
-            # Unzip .zip archive if provided
+            # Handle single file or zip archive
             if input_path.endswith(".zip"):
-                with zipfile.ZipFile(input_path, "r") as zip_ref:
-                    zip_ref.extractall(tmpdir)
+                try:
+                    with zipfile.ZipFile(input_path, "r") as zip_ref:
+                        zip_ref.extractall(tmpdir)
+                except Exception as e:
+                    st.error(f"Failed to extract zip archive: {e}")
+                    return
                 filepaths = collect_cpp_files(tmpdir, extensions=(".cpp", ".h"))
             else:
-                # Single file
                 if not input_path.endswith((".cpp", ".h")):
                     st.error("Only .cpp or .h files are supported.")
                     return
                 filepaths = [input_path]
 
             if not filepaths:
-                st.error("No C++ files found.")
+                st.error("No C++ files found for analysis.")
                 return
 
-            # Convert text input flags to list
+            # Convert user input into clang arguments
             clang_args = clang_args_input.strip().split() if clang_args_input else []
 
-            st.info(f"Found {len(filepaths)} C++ files for analysis.")
+            st.info(f"Found {len(filepaths)} C++ file(s) for analysis.")
 
             try:
                 index = Index.create()
                 results_per_file = {}
 
-                # Parse each file separately, extract call graph
+                # Extract call graph for each file
                 for file in filepaths:
                     tu = index.parse(file, args=clang_args)
                     if not tu:
@@ -133,10 +142,10 @@ def render_call_graph_module():
                     graph = extract_call_graph(tu.cursor)
                     results_per_file[os.path.basename(file)] = graph
 
-                # Merge per-file graphs into global graph
+                # Merge all call graphs
                 merged_results = merge_call_graphs(results_per_file)
 
-                # Display JSON
+                # JSON Output
                 if show_json:
                     st.subheader("Merged Call Graph (JSON)")
                     st.download_button(
@@ -147,7 +156,7 @@ def render_call_graph_module():
                     )
                     st.json(merged_results)
 
-                # Display HTML
+                # HTML Output
                 if show_html:
                     st.subheader("Merged Call Graph (HTML)")
                     html_content = json_output_to_html_with_titles(merged_results)
@@ -160,5 +169,4 @@ def render_call_graph_module():
                     st.components.v1.html(html_content, height=600, scrolling=True)
 
             except Exception as e:
-                # Catch and show parsing errors (common if headers missing or syntax wrong)
                 st.error(f"Call graph extraction failed: {e}")
