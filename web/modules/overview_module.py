@@ -108,12 +108,12 @@ def render_overview_module():
     st.markdown("**Non-AST Metadata Analysis**")
     st.markdown(
         """
+    - **Project Info Extractor**: Extract high-level documentation such as README content, license text, and GitHub stars from a C++ project archive or repository
     - **Build Parser**: Analyse CMakeLists.txt and Makefiles to extract build targets, flags, and project structure
     - **Dependencies Extractor**: Track and map `#include` directives to understand file-level dependencies
     - **Structure Tree Generator**: Generate a hierarchical view of the repository's folders and file types
     - **Test Detector**: Identify and classify test-related files and frameworks such as GoogleTest, Catch2, or Boost.Test
     - **Software Type Detector**: Infer whether the project is a library, application, package, or script using static heuristics
-    - **Project Info Extractor**: Summarise project-level statistics including number of classes, functions, and dependencies
     - **Doxygen Parser**: Parse Doxygen-generated XML files to extract structured documentation for classes and functions
     """
     )
