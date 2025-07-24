@@ -1,4 +1,15 @@
-# modules/software_type_detector_module.py
+"""
+software_type_detector_module.py
+
+Defines the Streamlit interface for the Software Type Detector component of inspect4C++.
+
+Enables users to:
+- Upload a zipped source code project
+- Automatically classify the project as an application, library, package, script, or unknown
+- Display and download results in JSON and/or HTML formats
+
+Classification is based on heuristics over common build/config files (e.g., CMakeLists.txt, setup.py).
+"""
 
 import os
 import json
@@ -13,65 +24,66 @@ def render_software_type_detector_module():
     """
     Render the Software Type Detector interface in Streamlit.
 
-    This module allows users to:
-    - Upload a zipped project folder containing source code
-    - Automatically classify the software type based on heuristics
-    - Choose to display the output in JSON or HTML format
-    - Download the result as a file
-
-    Classification types include:
-    - application, library, package, script, or unknown
+    Provides an upload form for zipped projects, runs heuristics to determine the software type,
+    and optionally displays the output in JSON and/or HTML formats.
     """
     st.markdown(
         "<h2 style='text-align: center;'>Software Type Detector</h2>",
         unsafe_allow_html=True,
     )
 
+    # Expandable instructions section
     with st.expander("User Guide"):
         st.markdown(
             """
         **Overview:**
-        - This tool classifies the software type of a given codebase using static heuristics.
-        - Types include: `application`, `library`, `package`, `script`, or `unknown`.
+        - Automatically detect the type of a software project using static file-based heuristics.
+        - Classifications include: `application`, `library`, `package`, `script`, or `unknown`.
 
         **Steps to Use:**
-        1. Upload a `.zip` archive of your project
-        2. (Optional) Select whether to display the results as JSON and/or HTML
-        3. Click "Start Analysis"
-        4. View results below and optionally download them
+        1. Upload a `.zip` archive of your project directory
+        2. (Optional) Select JSON or HTML format for viewing results
+        3. Click “Start Analysis”
+        4. Inspect or download the output
 
-        **Heuristics Used:**
-        - `CMakeLists.txt`: Checks for `add_executable` or `add_library`
-        - `Makefile`: Checks for run targets or library-like targets
-        - `package.json`: Looks for `bin` field or common Node.js structure
-        - `setup.py` or `pyproject.toml`: Indicates Python packages
-        - Script files: Detects `.py` or `.sh` files with shebang (`#!`) lines
-        - If no patterns match, result is `unknown`
+        **Detection Heuristics:**
+        - `CMakeLists.txt`: Looks for `add_executable` or `add_library`
+        - `Makefile`: Matches build/run targets
+        - `setup.py` / `pyproject.toml`: Signals Python packages
+        - `package.json`: Indicates Node.js packages or scripts
+        - Shebang lines: Recognizes `.py`, `.sh`, etc.
+        - If no patterns match, returns `unknown`
 
         **Notes:**
-        - Only ZIP upload is supported in this module.
-        - GitHub URL support was removed due to unreliability in detection.
+        - Only `.zip` uploads are supported
+        - Remote GitHub URLs are not supported in this module
         """
         )
 
-    uploaded_file = st.file_uploader("Upload a zipped project (.zip)", type=["zip"])
+    uploaded_file = st.file_uploader("Upload a .zip archive", type=["zip"])
     show_json = st.checkbox("Show JSON result")
     show_html = st.checkbox("Show HTML report")
 
+    # Begin detection on user action
     if uploaded_file and st.button("Start Analysis"):
         with tempfile.TemporaryDirectory() as tmpdir:
             zip_path = os.path.join(tmpdir, uploaded_file.name)
+
+            # Save uploaded .zip file
             with open(zip_path, "wb") as f:
                 f.write(uploaded_file.read())
 
+            # Unpack and run detection
             try:
                 with zipfile.ZipFile(zip_path, "r") as zip_ref:
                     zip_ref.extractall(tmpdir)
+
                 result = detect_software_type(tmpdir)
             except Exception as e:
                 st.error(f"Detection failed: {e}")
                 return
 
+        # Output section
         if result:
             if show_json:
                 st.subheader("Detected Software Type (JSON)")
