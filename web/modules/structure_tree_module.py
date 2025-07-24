@@ -1,4 +1,18 @@
-# modules/structure_tree_module.py
+"""
+structure_tree_module.py
+
+This module defines the Streamlit interface for generating a structure tree
+from a zipped source project.
+
+It enables users to:
+- Upload a `.zip` archive of a C++ project
+- Recursively analyze the directory structure
+- Display the folder-file tree in JSON or HTML format
+- Download the tree as a structured report
+
+The directory tree is built using inspect4cpp.analyzers.structure_tree,
+and rendered in Streamlit via download buttons and formatted preview.
+"""
 
 import os
 import json
@@ -11,57 +25,68 @@ from inspect4cpp.utils.html_utils import json_output_to_html
 
 def render_structure_tree_module():
     """
-    Render the Structure Tree module UI in Streamlit.
+    Render the Structure Tree Generator interface in Streamlit.
 
-    This module allows users to:
-    - Upload a zipped C++ project
-    - Automatically extract and visualize the folder & file structure
-    - View the result in JSON or HTML format
-    - Download the structure tree output
+    Offers a way to visualize the hierarchical file/folder structure of
+    a zipped project archive.
+
+    UI Features:
+    - File uploader for zipped source project
+    - JSON and HTML output toggles
+    - Tree view display and export buttons
     """
     st.markdown(
         "<h2 style='text-align: center;'>Structure Tree Generator</h2>",
         unsafe_allow_html=True,
     )
 
+    # Expandable instructions section
     with st.expander("User Guide"):
         st.markdown(
             """
         **Overview:**
-        - This tool generates a hierarchical structure tree of a source code repository.
-        - Outputs include folders, files, and optionally basic file metadata.
+        - Generate a folder/file structure tree from a zipped source project.
+        - Helps visualize directory layout and hierarchy.
 
         **Steps to Use:**
         1. Upload a `.zip` archive of your project directory
-        2. Select output options: JSON and/or HTML
-        3. Click "Generate Tree"
-        4. View and download the result
+        2. (Optional) Select whether to display the result as JSON and/or HTML
+        3. Click "Start Analysis"
+        4. View and download the structured result
 
         **Notes:**
-        - Only `.zip` uploads are supported at the moment.
-        - The tool parses all folders and files recursively.
+        - Only `.zip` uploads are supported
+        - The tree includes all nested folders and files recursively
         """
         )
 
-    uploaded_file = st.file_uploader("Upload a zipped project (.zip)", type=["zip"])
+    # File upload input
+    uploaded_file = st.file_uploader("Upload a .zip archive", type=["zip"])
     show_json = st.checkbox("Show JSON result")
     show_html = st.checkbox("Show HTML report")
 
-    if uploaded_file and st.button("Generate Tree"):
+    # Run when button is clicked
+    if uploaded_file and st.button("Start Analysis"):
         with tempfile.TemporaryDirectory() as tmpdir:
             zip_path = os.path.join(tmpdir, uploaded_file.name)
+
+            # Save the uploaded zip to disk
             with open(zip_path, "wb") as f:
                 f.write(uploaded_file.read())
 
             try:
+                # Unpack zip archive
                 with zipfile.ZipFile(zip_path, "r") as zip_ref:
                     zip_ref.extractall(tmpdir)
+
+                # Build the structure tree
                 result = build_directory_tree(tmpdir)
 
             except Exception as e:
                 st.error(f"Structure tree generation failed: {e}")
                 return
 
+        # Display and export results
         if result:
             if show_json:
                 st.subheader("Structure Tree (JSON)")
