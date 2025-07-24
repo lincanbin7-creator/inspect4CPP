@@ -67,7 +67,7 @@ def render_dependencies_extractor_module():
 
     # Upload input: supports .cpp, .h, .hpp and .zip
     uploaded_file = st.file_uploader(
-        "Upload a .cpp, .h, .hpp file or a .zip archive",
+        "Upload a .cpp/.h/.hpp file or a .zip archive",
         type=["cpp", "h", "hpp", "zip"],
         key="dependencies_extractor_uploader",
     )

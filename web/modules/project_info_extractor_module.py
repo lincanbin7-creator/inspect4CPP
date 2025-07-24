@@ -53,7 +53,7 @@ def render_project_info_extractor_module():
 
         **Steps to Use:**
         1. Upload a zipped project folder or enter a GitHub repo URL
-        2. Click "Start Extraction"
+        2. Click "Start Analysis"
         3. View or download JSON or HTML results
 
         **Notes:**
@@ -72,7 +72,7 @@ def render_project_info_extractor_module():
         show_json = st.checkbox("Show JSON result", key="zip_json")
         show_html = st.checkbox("Show HTML report", key="zip_html")
 
-        if uploaded_file and st.button("Start Extraction", key="zip_extract"):
+        if uploaded_file and st.button("Start Analysis", key="zip_extract"):
             with tempfile.TemporaryDirectory() as tmpdir:
                 try:
                     zip_path = os.path.join(tmpdir, uploaded_file.name)

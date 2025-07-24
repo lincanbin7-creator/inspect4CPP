@@ -59,14 +59,16 @@ def render_main_detector_module():
             - Return statement presence
 
         **Steps to Use:**
-        1. Upload a `.cpp`, `.h`, `.hpp`, or `.zip` archive
-        2. Click Start Analysis
-        3. Select output format: JSON and/or HTML
-        4. View or download results
+        1. Upload a `.cpp`, `.h`, `.hpp`, or `.zip` archive  
+        2. (Optional) Enter Clang compilation flags, e.g. `-std=c++17`  
+        3. **Click "Start Analysis"**  
+        4. Select output format: JSON and/or HTML  
+        5. View or download results
 
         **Notes:**
-        - Only source files containing a `main()` function will produce results
-        - Ensure headers and source files are structured properly inside the zip
+        - Only source files containing a `main()` function will produce results  
+        - Ensure headers and source files are structured properly inside the zip  
+        - Header paths can be specified using `-Ipath`  
         """
         )
 
@@ -74,6 +76,13 @@ def render_main_detector_module():
     uploaded_file = st.file_uploader(
         "Upload a .cpp/.h/.hpp file or a .zip archive", type=["cpp", "h", "hpp", "zip"]
     )
+
+    # Optional Clang flags
+    clang_args_input = st.text_input(
+        "Clang compilation flags (e.g. -std=c++17 -Iinclude)", value=""
+    )
+
+    # Output options
     show_json = st.checkbox("Show JSON result")
     show_html = st.checkbox("Show HTML report")
 
@@ -81,7 +90,7 @@ def render_main_detector_module():
         with tempfile.TemporaryDirectory() as tmpdir:
             input_path = os.path.join(tmpdir, uploaded_file.name)
 
-            # Save the uploaded file to disk
+            # Save uploaded file to disk
             with open(input_path, "wb") as f:
                 f.write(uploaded_file.read())
 
@@ -97,9 +106,12 @@ def render_main_detector_module():
                 os.rename(input_path, os.path.join(single_dir, uploaded_file.name))
                 project_dir = single_dir
 
+            # Parse Clang args
+            clang_args = clang_args_input.strip().split() if clang_args_input else []
+
             try:
                 # Perform main function detection
-                results = detect_main_functions(project_dir)
+                results = detect_main_functions(project_dir, clang_args=clang_args)
 
                 if not results:
                     st.warning("No `main()` functions detected.")

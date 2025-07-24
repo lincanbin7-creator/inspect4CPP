@@ -53,6 +53,7 @@ def render_body_detector_module():
         2. (Optional) Enter Clang compilation flags, e.g. `-std=c++17`
         3. Select desired output formats (JSON / HTML)
         4. Click "Start Analysis" to extract and view results
+        5. View or download the extracted metadata
 
         **Notes:**
         - `main()` and header-only declarations are excluded

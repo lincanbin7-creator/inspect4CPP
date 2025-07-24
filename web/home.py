@@ -117,6 +117,7 @@ with st.sidebar:
                 "Body Detector",
                 "Call Graph Extractor",
                 "Inline Comment Extractor",
+                "Project Info Extractor",
                 "Doxygen Parser",
                 "Build Parser",
                 "Dependencies Extractor",
@@ -149,6 +150,8 @@ elif nav == "Analysis Modules":
         render_call_graph_module()
     elif module == "Inline Comment Extractor":
         render_inline_comment_extractor_module()
+    elif module == "Project Info Extractor":
+        render_project_info_extractor_module()
     elif module == "Doxygen Parser":
         render_doxygen_parser_module()
     elif module == "Build Parser":
