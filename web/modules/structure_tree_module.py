@@ -18,12 +18,7 @@ def render_structure_tree_module():
     - View the result in JSON or HTML format
     - Download the structure tree output
     """
-    st.markdown(
-        "<h1 style='text-align: center; font-style: italic;'>inspect4C++</h1>",
-        unsafe_allow_html=True
-    )
-
-    st.header("Structure Tree Generator")
+    st.markdown("<h2 style='text-align: center;'>Structure Tree Generator</h2>", unsafe_allow_html=True)
 
     with st.expander("User Guide"):
         st.markdown("""

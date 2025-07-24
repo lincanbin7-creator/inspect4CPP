@@ -18,8 +18,7 @@ def render_function_extractor_module():
     - Extract function signatures (excluding `main`) using Clang
     - View results in JSON or HTML format
     """
-    st.markdown("<h1 style='text-align:center;font-style:italic;'>inspect4C++</h1>", unsafe_allow_html=True)
-    st.header("Function Extractor")
+    st.markdown("<h2 style='text-align: center;'>Function Extractor</h2>", unsafe_allow_html=True)
 
     with st.expander("User Guide"):
         st.markdown("""

@@ -29,14 +29,7 @@ def render_ast_parser_module():
     Files are parsed using Clang via the parse_cpp_file function, and displayed using print_ast.
     Input validation and user guidance are included to enhance usability and prevent runtime errors.
     """
-    st.markdown(
-        """
-        <h1 style='text-align: center; font-style: italic;'>inspect4C++</h1>
-        """,
-        unsafe_allow_html=True
-    )
-
-    st.header("AST Parser")
+    st.markdown("<h2 style='text-align: center;'>AST Parser</h2>", unsafe_allow_html=True)
 
     with st.expander("User Guide"):
         st.markdown("""

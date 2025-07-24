@@ -22,11 +22,7 @@ def render_body_detector_module():
     and output formatting is handled via json_output_to_html for HTML rendering.
     Input validation and guidance are included to support usability and robustness.
     """
-    st.markdown("""
-        <h1 style='text-align: center; font-style: italic;'>inspect4C++</h1>
-    """, unsafe_allow_html=True)
-
-    st.header("Body Detector")
+    st.markdown("<h2 style='text-align: center;'>Body Detector</h2>", unsafe_allow_html=True)
 
     with st.expander("User Guide"):
         st.markdown("""

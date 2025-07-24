@@ -20,8 +20,7 @@ def render_inline_comment_extractor_module():
     - Extract comments from class/function definitions using Clang's AST
     - Preview/download results in JSON and HTML formats
     """
-    st.markdown("<h1 style='text-align:center;font-style:italic;'>inspect4C++</h1>", unsafe_allow_html=True)
-    st.header("Inline Comment Extractor")
+    st.markdown("<h2 style='text-align: center;'>Inline Comment Extractor</h2>", unsafe_allow_html=True)
 
     with st.expander("User Guide"):
         st.markdown("""

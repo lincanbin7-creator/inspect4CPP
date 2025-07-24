@@ -19,11 +19,7 @@ def render_doxygen_parser_module():
     """
 
     # Display a stylized title
-    st.markdown(
-        "<h1 style='text-align:center;font-style:italic;'>inspect4C++</h1>",
-        unsafe_allow_html=True
-    )
-    st.header("Doxygen Parser")
+    st.markdown("<h2 style='text-align: center;'>Doxygen Parser</h2>", unsafe_allow_html=True)
 
     # Help section for instructions
     with st.expander("User Guide"):

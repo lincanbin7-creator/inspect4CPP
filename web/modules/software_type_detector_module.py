@@ -22,12 +22,7 @@ def render_software_type_detector_module():
     Classification types include:
     - application, library, package, script, or unknown
     """
-    st.markdown(
-        "<h1 style='text-align:center; font-style:italic;'>inspect4C++</h1>",
-        unsafe_allow_html=True
-    )
-
-    st.header("Software Type Detector")
+    st.markdown("<h2 style='text-align: center;'>Software Type Detector</h2>", unsafe_allow_html=True)
 
     with st.expander("User Guide"):
         st.markdown("""

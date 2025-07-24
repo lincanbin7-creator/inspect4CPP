@@ -48,11 +48,7 @@ def render_call_graph_module():
         - json_output_to_html() for HTML export
     """
     # Page title
-    st.markdown("""
-        <h1 style='text-align: center; font-style: italic;'>inspect4C++</h1>
-    """, unsafe_allow_html=True)
-
-    st.header("Call Graph Extractor")
+    st.markdown("<h2 style='text-align: center;'>Call Graph Extractor</h2>", unsafe_allow_html=True)
 
     # Collapsible user instructions
     with st.expander("User Guide"):

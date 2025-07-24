@@ -20,11 +20,7 @@ def render_dependencies_extractor_module():
     - Extract cross-file #include dependencies using Clang AST
     - View or download results as JSON or HTML reports
     """
-    st.markdown("""
-        <h1 style='text-align: center; font-style: italic;'>inspect4C++</h1>
-    """, unsafe_allow_html=True)
-
-    st.header("Dependencies Extractor")
+    st.markdown("<h2 style='text-align: center;'>Dependencies Extractor</h2>", unsafe_allow_html=True)
 
     with st.expander("User Guide"):
         st.markdown("""

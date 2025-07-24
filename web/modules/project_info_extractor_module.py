@@ -16,9 +16,7 @@ def render_project_info_extractor_module():
     Supports both local .zip uploads and remote GitHub URLs.
     Offers HTML and JSON output options for inspection and export.
     """
-
-    st.markdown("<h1 style='text-align:center;font-style:italic;'>inspect4C++</h1>", unsafe_allow_html=True)
-    st.header("Project Info Extractor")
+    st.markdown("<h2 style='text-align: center;'>Project Info Extractor</h2>", unsafe_allow_html=True)
 
     # User guide section
     with st.expander("User Guide"):

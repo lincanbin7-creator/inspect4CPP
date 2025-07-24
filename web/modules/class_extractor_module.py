@@ -20,11 +20,7 @@ def render_class_extractor_module():
     - Extract class and struct definitions, including methods, members, inheritance, etc.
     - View and download the formatted metadata in JSON or HTML format
     """
-    st.markdown("""
-        <h1 style='text-align: center; font-style: italic;'>inspect4C++</h1>
-    """, unsafe_allow_html=True)
-
-    st.header("Class Extractor")
+    st.markdown("<h2 style='text-align: center;'>Class Extractor</h2>", unsafe_allow_html=True)
 
     with st.expander("User Guide"):
         st.markdown("""

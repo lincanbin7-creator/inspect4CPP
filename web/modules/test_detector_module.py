@@ -42,14 +42,7 @@ def render_test_detector_module():
     - Download links for JSON and HTML reports
     - Inline preview of the selected output formats
     """
-    st.markdown(
-        """
-        <h1 style='text-align: center; font-style: italic;'>inspect4C++</h1>
-        """,
-        unsafe_allow_html=True
-    )
-
-    st.header("Test Detector")
+    st.markdown("<h2 style='text-align: center;'>Test Detector</h2>", unsafe_allow_html=True)
 
     with st.expander("User Guide"):
         st.markdown(

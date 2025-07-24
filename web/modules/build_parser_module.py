@@ -33,11 +33,7 @@ def render_build_parser_module():
     The module supports both CMake and Makefile formats, and presents key build information such as targets, 
     source files, and dependencies. Users can toggle between JSON and HTML outputs for reporting.
     """
-    st.markdown("""
-        <h1 style='text-align: center; font-style: italic;'>inspect4C++</h1>
-    """, unsafe_allow_html=True)
-
-    st.header("Build File Parser")
+    st.markdown("<h2 style='text-align: center;'>Build File Parser</h2>", unsafe_allow_html=True)
 
     with st.expander("User Guide"):
         st.markdown("""

@@ -19,8 +19,7 @@ def render_main_detector_module():
     - Detect `main()` functions and analyze key features (called functions, variables, returns)
     - View results as JSON or HTML
     """
-    st.markdown("<h1 style='text-align:center;font-style:italic;'>inspect4C++</h1>", unsafe_allow_html=True)
-    st.header("Main Function Detector")
+    st.markdown("<h2 style='text-align: center;'>Main Function Detector</h2>", unsafe_allow_html=True)
 
     with st.expander("User Guide"):
         st.markdown("""

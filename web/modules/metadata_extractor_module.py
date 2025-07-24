@@ -19,8 +19,7 @@ def render_metadata_extractor_module():
     - Extract functions, classes, structs, globals, enums
     - View and download results in JSON or HTML format
     """
-    st.markdown("<h1 style='text-align:center;font-style:italic;'>inspect4C++</h1>", unsafe_allow_html=True)
-    st.header("Metadata Extractor")
+    st.markdown("<h2 style='text-align: center;'>Metadata Extractor</h2>", unsafe_allow_html=True)
 
     # Expandable section with usage instructions
     with st.expander("User Guide"):
