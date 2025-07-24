@@ -92,7 +92,7 @@ def render_call_graph_module():
 
     # Upload input
     uploaded_file = st.file_uploader(
-        "Upload a .cpp or a .zip archive", type=["cpp", "zip"]
+        "Upload a .cpp file or a .zip archive", type=["cpp", "zip"]
     )
     clang_args_input = st.text_input("Clang flags (e.g. -std=c++17 -Iinclude)")
     show_json = st.checkbox("Show JSON result", value=False)

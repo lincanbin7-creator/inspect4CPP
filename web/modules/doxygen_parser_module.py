@@ -70,7 +70,7 @@ def render_doxygen_parser_module():
 
     # Upload .zip file containing XML documentation
     uploaded_file = st.file_uploader(
-        "Upload a zipped Doxygen XML folder",
+        "Upload a .zip archive",
         type=["zip"],
         key="doxygen_parser_uploader",
     )
