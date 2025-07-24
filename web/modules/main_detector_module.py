@@ -1,4 +1,25 @@
-# modules/main_detector_module.py
+"""
+main_detector_module.py
+
+Streamlit interface for analyzing and detecting C++ `main()` functions.
+
+Allows users to:
+- Upload `.cpp`, `.h`, `.hpp`, or zipped C++ source files
+- Automatically detect presence of `main()` functions
+- Extract metadata including:
+  - Position (line, column)
+  - Called functions
+  - Used variables
+  - Return statement detection
+- Visualize or download results as JSON or HTML
+
+Intended for static analysis or refactoring insight in entry-point detection.
+
+Components Used:
+- `inspect4cpp.analyzers.main_detector.detect_main_functions`
+- `inspect4cpp.utils.file_utils.collect_all_files`
+- `inspect4cpp.utils.html_utils.json_output_to_html`
+"""
 
 import os
 import json
@@ -13,41 +34,45 @@ from inspect4cpp.utils.html_utils import json_output_to_html
 
 def render_main_detector_module():
     """
-    Streamlit UI for detecting `main()` functions and extracting structural features.
+    Render the Main Function Detector UI in Streamlit.
 
-    This tool allows users to:
-    - Upload .cpp/.h or .zip archives of C++ source files
-    - Detect `main()` functions and analyze key features (called functions, variables, returns)
-    - View results as JSON or HTML
+    Allows users to upload C++ source files or a zipped project to detect and analyze
+    any `main()` function definitions. Extracted metadata includes function calls,
+    variable usage, return presence, and code position.
     """
+    # Page title
     st.markdown(
         "<h2 style='text-align: center;'>Main Function Detector</h2>",
         unsafe_allow_html=True,
     )
 
+    # Usage instructions
     with st.expander("User Guide"):
         st.markdown(
             """
         **Overview:**
-        - This module analyzes your C++ files to detect `main()` functions.
-        - For each `main`, it extracts:
-            - Line and column position
+        - Detects and analyzes C++ `main()` functions from uploaded source code.
+        - Outputs structure and behavior metadata such as:
+            - Line/column position
             - Called functions
-            - Used variables
-            - Whether it has a return statement
+            - Variable references
+            - Return statement presence
 
         **Steps to Use:**
-        1. Upload a `.cpp`, `.h`, or `.zip` C++ project
-        2. Click "Start Analysis"
-        3. View or download JSON/HTML results
+        1. Upload a `.cpp`, `.h`, `.hpp`, or `.zip` archive
+        2. Click Start Analysis
+        3. Select output format: JSON and/or HTML
+        4. View or download results
 
-        **Note:**
-        - Only files with a `main()` function will produce results.
+        **Notes:**
+        - Only source files containing a `main()` function will produce results
+        - Ensure headers and source files are structured properly inside the zip
         """
         )
 
+    # File upload UI
     uploaded_file = st.file_uploader(
-        "Upload a .cpp/.h file or a .zip archive", type=["cpp", "h", "hpp", "zip"]
+        "Upload a .cpp/.h/.hpp file or a .zip archive", type=["cpp", "h", "hpp", "zip"]
     )
     show_json = st.checkbox("Show JSON result")
     show_html = st.checkbox("Show HTML report")
@@ -55,29 +80,32 @@ def render_main_detector_module():
     if uploaded_file and st.button("Start Analysis"):
         with tempfile.TemporaryDirectory() as tmpdir:
             input_path = os.path.join(tmpdir, uploaded_file.name)
+
+            # Save the uploaded file to disk
             with open(input_path, "wb") as f:
                 f.write(uploaded_file.read())
 
+            # Handle single file vs zipped archive
             if input_path.endswith(".zip"):
                 with zipfile.ZipFile(input_path, "r") as zip_ref:
                     zip_ref.extractall(tmpdir)
                 project_dir = tmpdir
             else:
-                # Single file use case
-                project_dir = tmpdir
-                os.makedirs(os.path.join(tmpdir, "single"), exist_ok=True)
-                os.rename(
-                    input_path, os.path.join(tmpdir, "single", uploaded_file.name)
-                )
-                project_dir = os.path.join(tmpdir, "single")
+                # Move single file into a folder to simulate project structure
+                single_dir = os.path.join(tmpdir, "single")
+                os.makedirs(single_dir, exist_ok=True)
+                os.rename(input_path, os.path.join(single_dir, uploaded_file.name))
+                project_dir = single_dir
 
             try:
+                # Perform main function detection
                 results = detect_main_functions(project_dir)
 
                 if not results:
                     st.warning("No `main()` functions detected.")
                     return
 
+                # JSON output section
                 if show_json:
                     st.subheader("Main Function Info (JSON)")
                     st.download_button(
@@ -88,6 +116,7 @@ def render_main_detector_module():
                     )
                     st.json(results)
 
+                # HTML output section
                 if show_html:
                     st.subheader("Main Function Info (HTML)")
                     html = json_output_to_html(results)
