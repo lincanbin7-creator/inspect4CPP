@@ -9,6 +9,7 @@ from inspect4cpp.analyzers.function_extractor import extract_functions_from_file
 from inspect4cpp.utils.file_utils import collect_cpp_files
 from inspect4cpp.utils.html_utils import json_output_to_html
 
+
 def render_function_extractor_module():
     """
     Streamlit UI for extracting function metadata from C++ source files.
@@ -18,10 +19,14 @@ def render_function_extractor_module():
     - Extract function signatures (excluding `main`) using Clang
     - View results in JSON or HTML format
     """
-    st.markdown("<h2 style='text-align: center;'>Function Extractor</h2>", unsafe_allow_html=True)
+    st.markdown(
+        "<h2 style='text-align: center;'>Function Extractor</h2>",
+        unsafe_allow_html=True,
+    )
 
     with st.expander("User Guide"):
-        st.markdown("""
+        st.markdown(
+            """
         **Overview:**
         - This module parses C++ files to extract metadata of non-main functions.
         - Output includes function name, return type, parameters, and file location.
@@ -34,10 +39,15 @@ def render_function_extractor_module():
 
         **Notes:**
         - The `main()` function and header-only declarations are excluded.
-        """)
+        """
+        )
 
-    uploaded_file = st.file_uploader("Upload a .cpp/.h file or .zip archive", type=["cpp", "h", "hpp", "zip"])
-    clang_args_input = st.text_input("Clang compilation flags (e.g. -std=c++17 -Iinclude)", value="")
+    uploaded_file = st.file_uploader(
+        "Upload a .cpp/.h file or .zip archive", type=["cpp", "h", "hpp", "zip"]
+    )
+    clang_args_input = st.text_input(
+        "Clang compilation flags (e.g. -std=c++17 -Iinclude)", value=""
+    )
     show_json = st.checkbox("Show JSON result")
     show_html = st.checkbox("Show HTML report")
 
@@ -67,7 +77,9 @@ def render_function_extractor_module():
             all_results = {}
             try:
                 for filepath in filepaths:
-                    result = extract_functions_from_file(filepath, clang_args=clang_args, base_dir=tmpdir)
+                    result = extract_functions_from_file(
+                        filepath, clang_args=clang_args, base_dir=tmpdir
+                    )
                     if result:
                         relpath = os.path.relpath(filepath, start=tmpdir)
                         all_results[relpath] = result
@@ -78,7 +90,7 @@ def render_function_extractor_module():
                         label="Download JSON",
                         data=json.dumps(all_results, indent=2, ensure_ascii=False),
                         file_name="functions.json",
-                        mime="application/json"
+                        mime="application/json",
                     )
                     st.json(all_results)
 
@@ -89,7 +101,7 @@ def render_function_extractor_module():
                         label="Download HTML Report",
                         data=html,
                         file_name="functions.html",
-                        mime="text/html"
+                        mime="text/html",
                     )
                     st.components.v1.html(html, height=600, scrolling=True)
 

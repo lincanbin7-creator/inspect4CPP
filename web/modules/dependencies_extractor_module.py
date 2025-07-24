@@ -10,6 +10,7 @@ from inspect4cpp.analyzers.dependencies_extractor import extract_repo_dependenci
 from inspect4cpp.utils.file_utils import collect_cpp_files
 from inspect4cpp.utils.html_utils import json_output_to_html
 
+
 def render_dependencies_extractor_module():
     """
     Render the Dependencies Extractor UI using Streamlit.
@@ -20,10 +21,14 @@ def render_dependencies_extractor_module():
     - Extract cross-file #include dependencies using Clang AST
     - View or download results as JSON or HTML reports
     """
-    st.markdown("<h2 style='text-align: center;'>Dependencies Extractor</h2>", unsafe_allow_html=True)
+    st.markdown(
+        "<h2 style='text-align: center;'>Dependencies Extractor</h2>",
+        unsafe_allow_html=True,
+    )
 
     with st.expander("User Guide"):
-        st.markdown("""
+        st.markdown(
+            """
         **Overview:**
         - This tool extracts `#include`-based dependencies from C++ files using Clang.
         - You can upload a `.cpp` file or a `.zip` archive containing multiple `.cpp` and `.h` files.
@@ -38,10 +43,17 @@ def render_dependencies_extractor_module():
         **Notes:**
         - Dependencies are resolved using Clang’s preprocessing, not raw regex.
         - The tool tracks which files are included by others.
-        """)
+        """
+        )
 
-    uploaded_file = st.file_uploader("Upload a .cpp file or .zip archive", type=["cpp", "zip"], key="dependencies_extractor_uploader")
-    clang_args_input = st.text_input("Clang compilation flags (e.g. -std=c++17 -Iinclude)", value="")
+    uploaded_file = st.file_uploader(
+        "Upload a .cpp file or .zip archive",
+        type=["cpp", "zip"],
+        key="dependencies_extractor_uploader",
+    )
+    clang_args_input = st.text_input(
+        "Clang compilation flags (e.g. -std=c++17 -Iinclude)", value=""
+    )
     show_json = st.checkbox("Show JSON result")
     show_html = st.checkbox("Show HTML report")
 
@@ -53,7 +65,7 @@ def render_dependencies_extractor_module():
 
             # Handle zip or single file input
             if input_path.endswith(".zip"):
-                with zipfile.ZipFile(input_path, 'r') as zip_ref:
+                with zipfile.ZipFile(input_path, "r") as zip_ref:
                     zip_ref.extractall(tmpdir)
                 filepaths = collect_cpp_files(tmpdir, extensions=(".cpp", ".h"))
             else:
@@ -78,7 +90,7 @@ def render_dependencies_extractor_module():
                         label="Download JSON Result",
                         data=json.dumps(result, indent=2, ensure_ascii=False),
                         file_name="dependencies.json",
-                        mime="application/json"
+                        mime="application/json",
                     )
                     st.json(result)
 
@@ -89,7 +101,7 @@ def render_dependencies_extractor_module():
                         label="Download HTML Report",
                         data=html,
                         file_name="dependencies_report.html",
-                        mime="text/html"
+                        mime="text/html",
                     )
                     st.components.v1.html(html, height=600, scrolling=True)
 

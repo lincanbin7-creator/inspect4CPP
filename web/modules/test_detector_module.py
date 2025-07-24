@@ -42,7 +42,9 @@ def render_test_detector_module():
     - Download links for JSON and HTML reports
     - Inline preview of the selected output formats
     """
-    st.markdown("<h2 style='text-align: center;'>Test Detector</h2>", unsafe_allow_html=True)
+    st.markdown(
+        "<h2 style='text-align: center;'>Test Detector</h2>", unsafe_allow_html=True
+    )
 
     with st.expander("User Guide"):
         st.markdown(
@@ -92,7 +94,7 @@ def render_test_detector_module():
                     label="Download JSON",
                     data=json_data,
                     file_name="test_detection.json",
-                    mime="application/json"
+                    mime="application/json",
                 )
                 st.json(result)
 
@@ -103,6 +105,6 @@ def render_test_detector_module():
                     label="Download HTML Report",
                     data=html,
                     file_name="test_detection.html",
-                    mime="text/html"
+                    mime="text/html",
                 )
                 st.components.v1.html(html, height=400, scrolling=True)

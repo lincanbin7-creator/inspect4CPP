@@ -9,6 +9,7 @@ import streamlit as st
 from inspect4cpp.analyzers.project_info_extractor import extract_project_info
 from inspect4cpp.utils.html_utils import render_project_info_html
 
+
 def render_project_info_extractor_module():
     """
     Streamlit UI for extracting project-level metadata such as README, license, and GitHub stars.
@@ -16,11 +17,15 @@ def render_project_info_extractor_module():
     Supports both local .zip uploads and remote GitHub URLs.
     Offers HTML and JSON output options for inspection and export.
     """
-    st.markdown("<h2 style='text-align: center;'>Project Info Extractor</h2>", unsafe_allow_html=True)
+    st.markdown(
+        "<h2 style='text-align: center;'>Project Info Extractor</h2>",
+        unsafe_allow_html=True,
+    )
 
     # User guide section
     with st.expander("User Guide"):
-        st.markdown("""
+        st.markdown(
+            """
         **Purpose:**
         - Extract high-level documentation and metadata from a project.
 
@@ -37,7 +42,8 @@ def render_project_info_extractor_module():
         1. Upload a zipped folder or enter a GitHub URL
         2. Click **Start Extraction**
         3. Choose JSON or HTML to view/export
-        """)
+        """
+        )
 
     tab1, tab2 = st.tabs(["Upload Zip", "GitHub URL"])
     project_info = None
@@ -82,7 +88,7 @@ def render_project_info_extractor_module():
                 label="Download JSON",
                 data=json.dumps(project_info, indent=2, ensure_ascii=False),
                 file_name="project_info.json",
-                mime="application/json"
+                mime="application/json",
             )
             st.json(project_info)
 
@@ -93,6 +99,6 @@ def render_project_info_extractor_module():
                 label="Download HTML Report",
                 data=html,
                 file_name="project_info.html",
-                mime="text/html"
+                mime="text/html",
             )
             st.components.v1.html(html, height=600, scrolling=True)

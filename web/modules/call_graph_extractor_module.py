@@ -8,7 +8,10 @@ from inspect4cpp.analyzers.call_graph_extractor import extract_call_graph
 from inspect4cpp.utils.file_utils import collect_cpp_files
 from inspect4cpp.utils.html_utils import json_output_to_html_with_titles
 
-def merge_call_graphs(per_file_graphs: dict[str, dict[str, list[str]]]) -> dict[str, list[str]]:
+
+def merge_call_graphs(
+    per_file_graphs: dict[str, dict[str, list[str]]],
+) -> dict[str, list[str]]:
     """
     Merge multiple per-file call graphs into a single global call graph.
 
@@ -31,6 +34,7 @@ def merge_call_graphs(per_file_graphs: dict[str, dict[str, list[str]]]) -> dict[
 
     return merged
 
+
 def render_call_graph_module():
     """
     Main Streamlit rendering function for the Call Graph Extractor UI.
@@ -48,11 +52,15 @@ def render_call_graph_module():
         - json_output_to_html() for HTML export
     """
     # Page title
-    st.markdown("<h2 style='text-align: center;'>Call Graph Extractor</h2>", unsafe_allow_html=True)
+    st.markdown(
+        "<h2 style='text-align: center;'>Call Graph Extractor</h2>",
+        unsafe_allow_html=True,
+    )
 
     # Collapsible user instructions
     with st.expander("User Guide"):
-        st.markdown("""
+        st.markdown(
+            """
         **Overview:**
         - This page allows you to extract static call graphs from C++ source code using inspect4C++.
         - You can upload a single `.cpp` file or a `.zip` archive containing multiple `.cpp`/`.h` files.
@@ -72,11 +80,16 @@ def render_call_graph_module():
         ```
         -std=c++17 -Iinclude -Isrc/common
         ```
-        """)
+        """
+        )
 
     # UI inputs
-    uploaded_file = st.file_uploader("Upload a .cpp or .zip archive", type=["cpp", "zip"])
-    clang_args_input = st.text_input("Clang flags (e.g. -std=c++17 -Iinclude)", value="-std=c++17")
+    uploaded_file = st.file_uploader(
+        "Upload a .cpp or .zip archive", type=["cpp", "zip"]
+    )
+    clang_args_input = st.text_input(
+        "Clang flags (e.g. -std=c++17 -Iinclude)", value="-std=c++17"
+    )
     show_json = st.checkbox("Show JSON result", value=True)
     show_html = st.checkbox("Show HTML report", value=False)
 
@@ -89,7 +102,7 @@ def render_call_graph_module():
 
             # Unzip .zip archive if provided
             if input_path.endswith(".zip"):
-                with zipfile.ZipFile(input_path, 'r') as zip_ref:
+                with zipfile.ZipFile(input_path, "r") as zip_ref:
                     zip_ref.extractall(tmpdir)
                 filepaths = collect_cpp_files(tmpdir, extensions=(".cpp", ".h"))
             else:
@@ -130,7 +143,7 @@ def render_call_graph_module():
                         label="Download Merged JSON",
                         data=json.dumps(merged_results, indent=2, ensure_ascii=False),
                         file_name="call_graph_merged.json",
-                        mime="application/json"
+                        mime="application/json",
                     )
                     st.json(merged_results)
 
@@ -142,7 +155,7 @@ def render_call_graph_module():
                         label="Download HTML Report",
                         data=html_content,
                         file_name="call_graph_report.html",
-                        mime="text/html"
+                        mime="text/html",
                     )
                     st.components.v1.html(html_content, height=600, scrolling=True)
 

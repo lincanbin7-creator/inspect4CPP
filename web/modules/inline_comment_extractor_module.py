@@ -10,6 +10,7 @@ from inspect4cpp.analyzers.inline_comment_extractor import extract_comments_from
 from inspect4cpp.utils.file_utils import collect_cpp_files
 from inspect4cpp.utils.html_utils import json_output_to_html
 
+
 def render_inline_comment_extractor_module():
     """
     Render the Inline Comment Extractor interface using Clang AST.
@@ -20,10 +21,14 @@ def render_inline_comment_extractor_module():
     - Extract comments from class/function definitions using Clang's AST
     - Preview/download results in JSON and HTML formats
     """
-    st.markdown("<h2 style='text-align: center;'>Inline Comment Extractor</h2>", unsafe_allow_html=True)
+    st.markdown(
+        "<h2 style='text-align: center;'>Inline Comment Extractor</h2>",
+        unsafe_allow_html=True,
+    )
 
     with st.expander("User Guide"):
-        st.markdown("""
+        st.markdown(
+            """
         **Overview:**
         - This module uses Clang's AST to extract inline documentation comments.
         - It detects class, struct, function, method, and constructor declarations.
@@ -37,10 +42,15 @@ def render_inline_comment_extractor_module():
         **Notes:**
         - Comments must be in raw format (e.g., `///`, `/** ... */`) and close to declarations.
         - Extraction uses Clang, so ensure headers/flags are correctly provided.
-        """)
+        """
+        )
 
-    uploaded_file = st.file_uploader("Upload a .cpp file or a .zip archive", type=["cpp", "h", "hpp", "zip"])
-    clang_args_input = st.text_input("Clang compilation flags (e.g. -std=c++17 -Iinclude)", value="")
+    uploaded_file = st.file_uploader(
+        "Upload a .cpp file or a .zip archive", type=["cpp", "h", "hpp", "zip"]
+    )
+    clang_args_input = st.text_input(
+        "Clang compilation flags (e.g. -std=c++17 -Iinclude)", value=""
+    )
     show_json = st.checkbox("Show JSON result")
     show_html = st.checkbox("Show HTML report")
 
@@ -51,7 +61,7 @@ def render_inline_comment_extractor_module():
                 f.write(uploaded_file.read())
 
             if input_path.endswith(".zip"):
-                with zipfile.ZipFile(input_path, 'r') as zip_ref:
+                with zipfile.ZipFile(input_path, "r") as zip_ref:
                     zip_ref.extractall(tmpdir)
                 filepaths = collect_cpp_files(tmpdir, extensions=(".cpp", ".h", ".hpp"))
             else:
@@ -68,7 +78,9 @@ def render_inline_comment_extractor_module():
             st.info(f"Found {len(filepaths)} file(s) for comment extraction")
 
             try:
-                results = extract_comments_from_files(filepaths, clang_args, base_dir=tmpdir)
+                results = extract_comments_from_files(
+                    filepaths, clang_args, base_dir=tmpdir
+                )
 
                 if show_json:
                     st.subheader("Inline Comments (JSON)")
@@ -76,7 +88,7 @@ def render_inline_comment_extractor_module():
                         label="Download JSON Result",
                         data=json.dumps(results, indent=2, ensure_ascii=False),
                         file_name="inline_comments.json",
-                        mime="application/json"
+                        mime="application/json",
                     )
                     st.json(results)
 
@@ -87,7 +99,7 @@ def render_inline_comment_extractor_module():
                         label="Download HTML Report",
                         data=html,
                         file_name="inline_comments.html",
-                        mime="text/html"
+                        mime="text/html",
                     )
                     st.components.v1.html(html, height=600, scrolling=True)
 

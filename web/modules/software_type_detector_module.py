@@ -22,10 +22,14 @@ def render_software_type_detector_module():
     Classification types include:
     - application, library, package, script, or unknown
     """
-    st.markdown("<h2 style='text-align: center;'>Software Type Detector</h2>", unsafe_allow_html=True)
+    st.markdown(
+        "<h2 style='text-align: center;'>Software Type Detector</h2>",
+        unsafe_allow_html=True,
+    )
 
     with st.expander("User Guide"):
-        st.markdown("""
+        st.markdown(
+            """
         **Overview:**
         - This tool classifies the software type of a given codebase using static heuristics.
         - Types include: `application`, `library`, `package`, `script`, or `unknown`.
@@ -47,7 +51,8 @@ def render_software_type_detector_module():
         **Notes:**
         - Only ZIP upload is supported in this module.
         - GitHub URL support was removed due to unreliability in detection.
-        """)
+        """
+        )
 
     uploaded_file = st.file_uploader("Upload a zipped project (.zip)", type=["zip"])
     show_json = st.checkbox("Show JSON result")
@@ -74,7 +79,7 @@ def render_software_type_detector_module():
                     label="Download JSON",
                     data=json.dumps(result, indent=2, ensure_ascii=False),
                     file_name="software_type.json",
-                    mime="application/json"
+                    mime="application/json",
                 )
                 st.json(result)
 
@@ -85,6 +90,6 @@ def render_software_type_detector_module():
                     label="Download HTML Report",
                     data=html,
                     file_name="software_type.html",
-                    mime="text/html"
+                    mime="text/html",
                 )
                 st.components.v1.html(html, height=400, scrolling=True)

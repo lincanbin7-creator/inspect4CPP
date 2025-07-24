@@ -10,6 +10,7 @@ from inspect4cpp.analyzers.class_extractor import extract_classes
 from inspect4cpp.utils.file_utils import collect_cpp_files
 from inspect4cpp.utils.html_utils import json_output_to_html
 
+
 def render_class_extractor_module():
     """
     Render the Class Extractor interface in Streamlit.
@@ -20,10 +21,13 @@ def render_class_extractor_module():
     - Extract class and struct definitions, including methods, members, inheritance, etc.
     - View and download the formatted metadata in JSON or HTML format
     """
-    st.markdown("<h2 style='text-align: center;'>Class Extractor</h2>", unsafe_allow_html=True)
+    st.markdown(
+        "<h2 style='text-align: center;'>Class Extractor</h2>", unsafe_allow_html=True
+    )
 
     with st.expander("User Guide"):
-        st.markdown("""
+        st.markdown(
+            """
         **Overview:**
         - This page allows you to extract class and struct metadata from C++ source code using inspect4C++.
         - You can upload a single `.cpp` file or a `.zip` archive containing multiple `.cpp`/`.h` files.
@@ -38,10 +42,17 @@ def render_class_extractor_module():
         **Notes:**
         - The extractor identifies class declarations with associated methods, members, and documentation.
         - Forward declarations are ignored.
-        """)
+        """
+        )
 
-    uploaded_file = st.file_uploader("Upload a .cpp file or archive (.zip)", type=["cpp", "zip"], key="class_extractor_uploader")
-    clang_args_input = st.text_input("Clang compilation flags (e.g. -std=c++17 -Iinclude)", value="")
+    uploaded_file = st.file_uploader(
+        "Upload a .cpp file or archive (.zip)",
+        type=["cpp", "zip"],
+        key="class_extractor_uploader",
+    )
+    clang_args_input = st.text_input(
+        "Clang compilation flags (e.g. -std=c++17 -Iinclude)", value=""
+    )
     show_json = st.checkbox("Show JSON result")
     show_html = st.checkbox("Show HTML report")
 
@@ -52,12 +63,14 @@ def render_class_extractor_module():
                 f.write(uploaded_file.read())
 
             if input_path.endswith(".zip"):
-                with zipfile.ZipFile(input_path, 'r') as zip_ref:
+                with zipfile.ZipFile(input_path, "r") as zip_ref:
                     zip_ref.extractall(tmpdir)
                 filepaths = collect_cpp_files(tmpdir, extensions=(".cpp", ".h"))
             else:
                 if not input_path.endswith((".cpp", ".h")):
-                    st.error("Only .cpp or .h files are supported. Please upload a valid file.")
+                    st.error(
+                        "Only .cpp or .h files are supported. Please upload a valid file."
+                    )
                     return
                 filepaths = [input_path]
 
@@ -84,7 +97,7 @@ def render_class_extractor_module():
                         label="Download JSON Result",
                         data=json.dumps(all_classes, indent=2, ensure_ascii=False),
                         file_name="class_result.json",
-                        mime="application/json"
+                        mime="application/json",
                     )
                     st.json(all_classes)
 
@@ -95,7 +108,7 @@ def render_class_extractor_module():
                         label="Download HTML Report",
                         data=html_content,
                         file_name="class_report.html",
-                        mime="text/html"
+                        mime="text/html",
                     )
                     st.components.v1.html(html_content, height=600, scrolling=True)
 

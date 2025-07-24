@@ -10,6 +10,7 @@ from inspect4cpp.analyzers.metadata_extractor import extract_metadata_from_ast
 from inspect4cpp.utils.file_utils import collect_cpp_files
 from inspect4cpp.utils.html_utils import json_output_to_html
 
+
 def render_metadata_extractor_module():
     """
     Streamlit UI for extracting high-level C++ metadata using Clang AST.
@@ -19,11 +20,15 @@ def render_metadata_extractor_module():
     - Extract functions, classes, structs, globals, enums
     - View and download results in JSON or HTML format
     """
-    st.markdown("<h2 style='text-align: center;'>Metadata Extractor</h2>", unsafe_allow_html=True)
+    st.markdown(
+        "<h2 style='text-align: center;'>Metadata Extractor</h2>",
+        unsafe_allow_html=True,
+    )
 
     # Expandable section with usage instructions
     with st.expander("User Guide"):
-        st.markdown("""
+        st.markdown(
+            """
         **Overview:**
         - Extracts metadata from C++ source code including:
             - Global functions
@@ -41,11 +46,16 @@ def render_metadata_extractor_module():
         **Notes:**
         - Clang must be properly installed
         - Header-only files are supported
-        """)
+        """
+        )
 
     # File upload UI
-    uploaded_file = st.file_uploader("Upload a .cpp/.h file or .zip archive", type=["cpp", "h", "hpp", "zip"])
-    clang_args_input = st.text_input("Clang compilation flags (e.g. -std=c++17 -Iinclude)", value="-std=c++17")
+    uploaded_file = st.file_uploader(
+        "Upload a .cpp/.h file or .zip archive", type=["cpp", "h", "hpp", "zip"]
+    )
+    clang_args_input = st.text_input(
+        "Clang compilation flags (e.g. -std=c++17 -Iinclude)", value="-std=c++17"
+    )
     show_json = st.checkbox("Show JSON result")
     show_html = st.checkbox("Show HTML report")
 
@@ -103,7 +113,7 @@ def render_metadata_extractor_module():
                     label="Download JSON",
                     data=json.dumps(all_results, indent=2, ensure_ascii=False),
                     file_name="metadata.json",
-                    mime="application/json"
+                    mime="application/json",
                 )
                 st.json(all_results)
 
@@ -115,6 +125,6 @@ def render_metadata_extractor_module():
                     label="Download HTML Report",
                     data=html,
                     file_name="metadata.html",
-                    mime="text/html"
+                    mime="text/html",
                 )
                 st.components.v1.html(html, height=600, scrolling=True)

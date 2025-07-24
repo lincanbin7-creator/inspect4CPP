@@ -10,6 +10,7 @@ from inspect4cpp.analyzers.main_detector import detect_main_functions
 from inspect4cpp.utils.file_utils import collect_all_files
 from inspect4cpp.utils.html_utils import json_output_to_html
 
+
 def render_main_detector_module():
     """
     Streamlit UI for detecting `main()` functions and extracting structural features.
@@ -19,10 +20,14 @@ def render_main_detector_module():
     - Detect `main()` functions and analyze key features (called functions, variables, returns)
     - View results as JSON or HTML
     """
-    st.markdown("<h2 style='text-align: center;'>Main Function Detector</h2>", unsafe_allow_html=True)
+    st.markdown(
+        "<h2 style='text-align: center;'>Main Function Detector</h2>",
+        unsafe_allow_html=True,
+    )
 
     with st.expander("User Guide"):
-        st.markdown("""
+        st.markdown(
+            """
         **Overview:**
         - This module analyzes your C++ files to detect `main()` functions.
         - For each `main`, it extracts:
@@ -38,9 +43,12 @@ def render_main_detector_module():
 
         **Note:**
         - Only files with a `main()` function will produce results.
-        """)
+        """
+        )
 
-    uploaded_file = st.file_uploader("Upload a .cpp/.h file or a .zip archive", type=["cpp", "h", "hpp", "zip"])
+    uploaded_file = st.file_uploader(
+        "Upload a .cpp/.h file or a .zip archive", type=["cpp", "h", "hpp", "zip"]
+    )
     show_json = st.checkbox("Show JSON result")
     show_html = st.checkbox("Show HTML report")
 
@@ -58,7 +66,9 @@ def render_main_detector_module():
                 # Single file use case
                 project_dir = tmpdir
                 os.makedirs(os.path.join(tmpdir, "single"), exist_ok=True)
-                os.rename(input_path, os.path.join(tmpdir, "single", uploaded_file.name))
+                os.rename(
+                    input_path, os.path.join(tmpdir, "single", uploaded_file.name)
+                )
                 project_dir = os.path.join(tmpdir, "single")
 
             try:
@@ -74,7 +84,7 @@ def render_main_detector_module():
                         label="Download JSON Result",
                         data=json.dumps(results, indent=2, ensure_ascii=False),
                         file_name="main_functions.json",
-                        mime="application/json"
+                        mime="application/json",
                     )
                     st.json(results)
 
@@ -85,7 +95,7 @@ def render_main_detector_module():
                         label="Download HTML Report",
                         data=html,
                         file_name="main_functions.html",
-                        mime="text/html"
+                        mime="text/html",
                     )
                     st.components.v1.html(html, height=600, scrolling=True)
 

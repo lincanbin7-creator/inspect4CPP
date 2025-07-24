@@ -39,7 +39,9 @@ from modules.call_graph_extractor_module import render_call_graph_module
 from modules.class_extractor_module import render_class_extractor_module
 from modules.dependencies_extractor_module import render_dependencies_extractor_module
 from modules.doxygen_parser_module import render_doxygen_parser_module
-from modules.inline_comment_extractor_module import render_inline_comment_extractor_module
+from modules.inline_comment_extractor_module import (
+    render_inline_comment_extractor_module,
+)
 from modules.function_extractor_module import render_function_extractor_module
 from modules.main_detector_module import render_main_detector_module
 from modules.metadata_extractor_module import render_metadata_extractor_module
@@ -55,6 +57,7 @@ st.set_page_config(
     page_title="inspect4C++",
     layout="wide",
 )
+
 
 # ------------------------------------------------------------------------------
 # Load optional Lottie animation (cached)
@@ -78,7 +81,10 @@ def load_lottieurl(url: str):
         pass
     return None
 
-lottie_coding = load_lottieurl("https://assets2.lottiefiles.com/packages/lf20_mznp4q.json")
+
+lottie_coding = load_lottieurl(
+    "https://assets2.lottiefiles.com/packages/lf20_mznp4q.json"
+)
 
 # ------------------------------------------------------------------------------
 # Sidebar layout and navigation
@@ -90,10 +96,7 @@ with st.sidebar:
 
     # Primary view selection
     st.markdown("### Navigation")
-    nav = st.radio(
-        "Select a view:",
-        ["Overview", "Analysis Modules"]
-    )
+    nav = st.radio("Select a view:", ["Overview", "Analysis Modules"])
 
     # Optional animation
     if lottie_coding:
@@ -119,8 +122,8 @@ with st.sidebar:
                 "Dependencies Extractor",
                 "Structure Tree Generator",
                 "Test Detector",
-                "Software Type Detector"
-            ]
+                "Software Type Detector",
+            ],
         )
 
 # ------------------------------------------------------------------------------

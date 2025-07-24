@@ -8,6 +8,7 @@ import streamlit as st
 from inspect4cpp.analyzers.structure_tree import build_directory_tree
 from inspect4cpp.utils.html_utils import json_output_to_html
 
+
 def render_structure_tree_module():
     """
     Render the Structure Tree module UI in Streamlit.
@@ -18,10 +19,14 @@ def render_structure_tree_module():
     - View the result in JSON or HTML format
     - Download the structure tree output
     """
-    st.markdown("<h2 style='text-align: center;'>Structure Tree Generator</h2>", unsafe_allow_html=True)
+    st.markdown(
+        "<h2 style='text-align: center;'>Structure Tree Generator</h2>",
+        unsafe_allow_html=True,
+    )
 
     with st.expander("User Guide"):
-        st.markdown("""
+        st.markdown(
+            """
         **Overview:**
         - This tool generates a hierarchical structure tree of a source code repository.
         - Outputs include folders, files, and optionally basic file metadata.
@@ -35,7 +40,8 @@ def render_structure_tree_module():
         **Notes:**
         - Only `.zip` uploads are supported at the moment.
         - The tool parses all folders and files recursively.
-        """)
+        """
+        )
 
     uploaded_file = st.file_uploader("Upload a zipped project (.zip)", type=["zip"])
     show_json = st.checkbox("Show JSON result")
@@ -63,7 +69,7 @@ def render_structure_tree_module():
                     label="Download JSON",
                     data=json.dumps(result, indent=2, ensure_ascii=False),
                     file_name="structure_tree.json",
-                    mime="application/json"
+                    mime="application/json",
                 )
                 st.json(result)
 
@@ -74,6 +80,6 @@ def render_structure_tree_module():
                     label="Download HTML Report",
                     data=html,
                     file_name="structure_tree.html",
-                    mime="text/html"
+                    mime="text/html",
                 )
                 st.components.v1.html(html, height=400, scrolling=True)
