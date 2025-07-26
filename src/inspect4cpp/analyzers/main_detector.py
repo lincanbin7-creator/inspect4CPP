@@ -1,6 +1,46 @@
+"""
+main_detector.py
+==================================================================================
+
+This module statically analyses C/C++ source files using libclang to detect `main`
+function declarations and extract simple behavioural features from them. It supports
+project-wide scanning and returns structured metadata useful for indexing, auditing,
+or code analysis tasks.
+
+Features
+--------
+- Recursively scans all `.cpp`, `.c`, `.cc`, and `.cxx` files in a given project directory
+- Detects `int main(...)` declarations
+- For each `main` function, extracts:
+    - Line and column number of the declaration
+    - Function calls made within the body
+    - Variables referenced (e.g. `argc`, `argv`)
+    - Whether a `return` statement is present
+
+Returned Format
+---------------
+The `detect_main_functions(project_path)` function returns a dictionary:
+    {
+        "relative/path/to/file.cpp": [
+            {
+                "line": 10,
+                "column": 5,
+                "feature": {
+                    "called_functions": ["init", "run"],
+                    "variables_used": ["argc", "argv"],
+                    "has_return": True
+                }
+            },
+            ...
+        ],
+        ...
+    }
+"""
+
 import os
 from clang.cindex import Index, CursorKind
 from inspect4cpp.utils.file_utils import collect_all_files
+
 
 def detect_main_functions(project_path: str) -> dict:
     """
@@ -36,14 +76,19 @@ def detect_main_functions(project_path: str) -> dict:
             mains = []
 
             for cursor in tu.cursor.get_children():
-                if cursor.kind == CursorKind.FUNCTION_DECL and cursor.spelling == "main":
+                if (
+                    cursor.kind == CursorKind.FUNCTION_DECL
+                    and cursor.spelling == "main"
+                ):
                     location = cursor.location
                     feature = extract_main_features(cursor)
-                    mains.append({
-                        "line": location.line,
-                        "column": location.column,
-                        "feature": feature
-                    })
+                    mains.append(
+                        {
+                            "line": location.line,
+                            "column": location.column,
+                            "feature": feature,
+                        }
+                    )
 
             if mains:
                 relpath = os.path.relpath(path, start=project_path)
@@ -64,11 +109,7 @@ def extract_main_features(main_cursor):
     Returns:
         dict: Features including called functions, used variables, and return presence.
     """
-    features = {
-        "called_functions": [],
-        "variables_used": [],
-        "has_return": False
-    }
+    features = {"called_functions": [], "variables_used": [], "has_return": False}
 
     def visit(node):
         kind = node.kind
