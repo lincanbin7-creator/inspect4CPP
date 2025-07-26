@@ -1,15 +1,53 @@
 """
 doxygen_parser.py
+========================================================
 
-This module parses Doxygen-generated XML files to extract structured documentation
-for classes and functions, including parameters, return types, and descriptions.
+This module parses Doxygen-generated XML files and extracts structured documentation 
+for C++ classes, structs, and functions. It processes descriptions, parameters, 
+return types, and access modifiers to build a JSON-serialisable representation 
+of code-level documentation.
 
-It supports:
-- Class and struct definitions (with methods and member info)
-- File-level (non-member) functions
-- Brief and detailed descriptions
-- Parameter types and names
-- Access modifiers (public/protected/private)
+Features
+--------
+- Parses Doxygen XML outputs from a specified directory
+- Supports:
+    - Class and struct definitions (`<compounddef kind="class|struct">`)
+    - File-level (non-member) functions (`<compounddef kind="file">`)
+    - Brief and detailed descriptions
+    - Function parameters (name and type)
+    - Return types and access modifiers (public/protected/private)
+- Supports both member and non-member function documentation
+- Handles short (`briefdescription`) and long (`detaileddescription`) doc comments
+
+Returned Structure
+------------------
+The `parse_doxygen_xml(xml_dir)` function returns:
+    {
+        "classes": {
+            "ClassName": {
+                "doc": {"short": "...", "long": "..."},
+                "methods": {
+                    "methodName": {
+                        "doc": {...},
+                        "params": [...],
+                        "return_type": "...",
+                        "access": "public"
+                    },
+                    ...
+                }
+            },
+            ...
+        },
+        "functions": {
+            "functionName": {
+                "doc": {...},
+                "params": [...],
+                "return_type": "...",
+                "access": "public"
+            },
+            ...
+        }
+    }
 """
 
 import os
@@ -49,7 +87,6 @@ def parse_doxygen_xml(xml_dir):
                     documentation["functions"].update(
                         extract_file_level_functions(compound)
                     )
-                # You may extend here for 'namespace', 'enum', etc.
 
         except Exception as e:
             logging.warning(f"Failed to parse {filename}: {e}")
