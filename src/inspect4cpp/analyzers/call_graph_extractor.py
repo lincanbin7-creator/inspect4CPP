@@ -1,5 +1,5 @@
 """
-call_graph.py
+call_graph_extractor.py
 ===================================================================
 
 This module provides functionality to traverse the Clang Abstract Syntax Tree (AST)
