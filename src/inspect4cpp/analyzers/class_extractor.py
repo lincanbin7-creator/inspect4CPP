@@ -1,3 +1,36 @@
+"""
+class_extractor.py
+=================================================================
+
+This module statically analyses C++ source code by traversing the Clang AST and extracts
+detailed metadata for class-like constructs. It supports regular classes, structs,
+and class templates, and collects structural and semantic information about inheritance,
+member functions, and fields.
+
+Features
+--------
+- Detects and extracts:
+  - Class/struct/template names and locations
+  - Inheritance relationships (base classes)
+  - Member functions with parameters, access specifiers, return types, and qualifiers
+  - Data members (fields) with type and location
+  - Documentation comments attached to classes, methods, and members
+- Supports recursive traversal of nested classes
+- Optionally formats file locations relative to a given project root
+
+Returned Format
+---------------
+A list of dictionaries, one per class, with the following structure:
+    - name (str): Class or struct name
+    - location (str): File path and line number
+    - is_template (bool): True if it's a class template
+    - bases (List[str]): Names of base classes
+    - methods (List[dict]): Member function info (name, args, type, access, etc.)
+    - members (List[dict]): Data members with type, name, and access
+    - doc (str, optional): Attached comment for the class or member
+    - access (str, optional): Access specifier (if class is nested)
+"""
+
 import os
 from clang.cindex import Cursor, CursorKind, AccessSpecifier
 from typing import List, Dict, Any
