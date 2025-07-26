@@ -1,19 +1,42 @@
 """
-Module: metadata_extractor.py
+metadata_extractor.py
+===================================================================================
 
-This module provides functionality to extract structured metadata from a Clang AST
-cursor for C++ source files. Supported metadata includes functions, structs, classes,
-global variables, and enums, along with optional documentation comments.
+This module statically analyzes a C++ source file by traversing the Clang AST and
+extracting structured metadata about global functions, classes, structs, global variables,
+and enumerations. It is designed for static analysis tools, documentation generation,
+or source code indexing engines.
 
-Enhancements:
-- Location paths are converted to relative paths (if base_dir is provided)
-- Source code segments are omitted for concise output
+Features
+--------
+- Extracts declarations for:
+    - Global functions (name, parameters, location, docstring)
+    - Structs (name, member fields with types, location, docstring)
+    - Classes (name, methods and fields with types/access/doc, location)
+    - Global variables (name, type, location, docstring)
+    - Enums (name, constants with values and location, docstring)
+- Captures optional inline documentation (`raw_comment`)
+- Reports file location as relative path if `base_dir` is provided
+
+Returned Data Structure
+-----------------------
+Returns a dictionary with keys:
+    {
+        "functions": [ ... ],
+        "structs": [ ... ],
+        "classes": [ ... ],
+        "globals": [ ... ],
+        "enums": [ ... ]
+    }
+
+Each item is a dictionary containing relevant fields like `name`, `location`, `doc`, etc.
 """
 
 import os
 import clang.cindex
 from clang.cindex import CursorKind
 from inspect4cpp.utils.file_utils import collect_cpp_files
+
 
 def extract_metadata_from_ast(cursor, base_dir=None):
     """
@@ -44,7 +67,7 @@ def extract_metadata_from_ast(cursor, base_dir=None):
         "structs": [],
         "classes": [],
         "globals": [],
-        "enums": []
+        "enums": [],
     }
 
     def get_doc(node):
@@ -59,7 +82,7 @@ def extract_metadata_from_ast(cursor, base_dir=None):
         """
         raw = node.raw_comment
         if raw:
-            return raw.strip().replace('\r\n', '\n')
+            return raw.strip().replace("\r\n", "\n")
         return None
 
     def relpath(location):
@@ -96,7 +119,7 @@ def extract_metadata_from_ast(cursor, base_dir=None):
             func = {
                 "name": spelling,
                 "parameters": [p.spelling for p in node.get_arguments()],
-                "location": location_str
+                "location": location_str,
             }
             if doc:
                 func["doc"] = doc
@@ -104,11 +127,7 @@ def extract_metadata_from_ast(cursor, base_dir=None):
 
         # Struct definitions
         elif kind == CursorKind.STRUCT_DECL and spelling:
-            struct = {
-                "name": spelling,
-                "members": [],
-                "location": location_str
-            }
+            struct = {"name": spelling, "members": [], "location": location_str}
             if doc:
                 struct["doc"] = doc
             for child in node.get_children():
@@ -116,7 +135,7 @@ def extract_metadata_from_ast(cursor, base_dir=None):
                     field = {
                         "name": child.spelling,
                         "type": child.type.spelling,
-                        "location": relpath(child.location)
+                        "location": relpath(child.location),
                     }
                     comment = get_doc(child)
                     if comment:
@@ -130,7 +149,7 @@ def extract_metadata_from_ast(cursor, base_dir=None):
                 "name": spelling,
                 "methods": [],
                 "members": [],
-                "location": location_str
+                "location": location_str,
             }
             if doc:
                 cls["doc"] = doc
@@ -142,7 +161,7 @@ def extract_metadata_from_ast(cursor, base_dir=None):
                         "parameters": [p.spelling for p in child.get_arguments()],
                         "return_type": child.result_type.spelling,
                         "access": str(child.access_specifier),
-                        "location": relpath(child.location)
+                        "location": relpath(child.location),
                     }
                     comment = get_doc(child)
                     if comment:
@@ -154,7 +173,7 @@ def extract_metadata_from_ast(cursor, base_dir=None):
                         "name": child.spelling,
                         "type": child.type.spelling,
                         "access": str(child.access_specifier),
-                        "location": relpath(child.location)
+                        "location": relpath(child.location),
                     }
                     comment = get_doc(child)
                     if comment:
@@ -167,7 +186,7 @@ def extract_metadata_from_ast(cursor, base_dir=None):
             var = {
                 "name": spelling,
                 "type": node.type.spelling,
-                "location": location_str
+                "location": location_str,
             }
             if doc:
                 var["doc"] = doc
@@ -175,20 +194,18 @@ def extract_metadata_from_ast(cursor, base_dir=None):
 
         # Enum definitions
         elif kind == CursorKind.ENUM_DECL and spelling:
-            enum = {
-                "name": spelling,
-                "location": location_str,
-                "constants": []
-            }
+            enum = {"name": spelling, "location": location_str, "constants": []}
             if doc:
                 enum["doc"] = doc
             for child in node.get_children():
                 if child.kind == CursorKind.ENUM_CONSTANT_DECL:
-                    enum["constants"].append({
-                        "name": child.spelling,
-                        "value": child.enum_value,
-                        "location": relpath(child.location)
-                    })
+                    enum["constants"].append(
+                        {
+                            "name": child.spelling,
+                            "value": child.enum_value,
+                            "location": relpath(child.location),
+                        }
+                    )
             metadata["enums"].append(enum)
 
         # Recursively visit children
