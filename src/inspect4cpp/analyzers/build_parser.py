@@ -1,3 +1,45 @@
+"""
+build_parser.py
+====================================================================
+
+This module provides static parsing of C/C++ projects that use either CMake or Makefile-based build systems.
+It extracts high-level metadata such as project type, source files, build targets, dependencies, and run commands
+by analysing build configuration files without executing them.
+
+Supported Build Systems
+-----------------------
+1. **CMake** (`CMakeLists.txt`)
+   - Extracts project name, executable and library targets, source files, dependencies, and subdirectories.
+   - Determines project type: "package", "library", or "unknown".
+
+2. **Makefile**
+   - Parses declared targets, compiler invocations, source files, and linked libraries.
+   - Uses heuristics to identify executable targets and classify the project.
+
+Key Functions
+-------------
+- `parse_cmake_project(project_dir: str) -> dict`
+- `parse_makefile_project(project_dir: str) -> dict`
+
+Each function:
+- Traverses the given project directory recursively.
+- Avoids redundant parsing using a visited directory set (`parsed_dirs`).
+- Aggregates build metadata across submodules.
+
+Return Structure
+----------------
+Each parser returns a dictionary with the following keys:
+    - type (str): One of "package", "library", or "unknown".
+    - installation (str): Suggested build command.
+    - run (List[str]): List of run targets (e.g., `./app`).
+    - source_files (List[str]): List of `.cpp`, `.c`, etc. files.
+    - dependencies (List[str]): Libraries or packages linked to the target.
+    - targets (List[str], Makefile only): All declared Makefile targets.
+    - project_name (str, CMake only): Name from `project(...)`.
+    - warnings (List[str]): Non-critical issues (e.g. missing files or heuristics failing).
+    - error (str or None): Captures I/O or parsing failures.
+"""
+
 import os
 import re
 
