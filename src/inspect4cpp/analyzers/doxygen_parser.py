@@ -2,9 +2,9 @@
 doxygen_parser.py
 ========================================================
 
-This module parses Doxygen-generated XML files and extracts structured documentation 
-for C++ classes, structs, and functions. It processes descriptions, parameters, 
-return types, and access modifiers to build a JSON-serialisable representation 
+This module parses Doxygen-generated XML files and extracts structured documentation
+for C++ classes, structs, and functions. It processes descriptions, parameters,
+return types, and access modifiers to build a JSON-serialisable representation
 of code-level documentation.
 
 Features

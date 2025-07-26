@@ -1,5 +1,5 @@
 """
-call_graph.py – Static Function Call Graph Extractor using libclang
+call_graph.py
 ===================================================================
 
 This module provides functionality to traverse the Clang Abstract Syntax Tree (AST)

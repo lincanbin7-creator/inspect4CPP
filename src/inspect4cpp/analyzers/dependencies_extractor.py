@@ -2,8 +2,8 @@
 dependencies_extractor.py
 ================================================================
 
-This module statically analyses a C++ project to extract information about its 
-header and build-time dependencies. It parses `#include` directives from source files 
+This module statically analyses a C++ project to extract information about its
+header and build-time dependencies. It parses `#include` directives from source files
 and scans `CMakeLists.txt` files to discover linked libraries and external packages.
 
 Features
@@ -31,6 +31,7 @@ import re
 from typing import List, Tuple, Dict
 from inspect4cpp.utils.file_utils import collect_all_files
 
+
 def extract_includes_from_file(filepath: str) -> List[str]:
     """
     Extract `#include` directives from a single C/C++ file.
@@ -55,6 +56,7 @@ def extract_includes_from_file(filepath: str) -> List[str]:
         pass  # Skip unreadable files
     return includes
 
+
 def classify_includes(includes: List[str]) -> Tuple[List[str], List[str]]:
     """
     Classify include directives into system headers and project-local headers.
@@ -75,6 +77,7 @@ def classify_includes(includes: List[str]) -> Tuple[List[str], List[str]]:
         else:
             system_headers.append(inc)
     return sorted(set(system_headers)), sorted(set(local_headers))
+
 
 def extract_cmake_dependencies(project_dir: str) -> List[str]:
     """
@@ -102,7 +105,9 @@ def extract_cmake_dependencies(project_dir: str) -> List[str]:
             dependencies.update(find_packages)
 
             # Match target_link_libraries(...)
-            link_libs = re.findall(r"target_link_libraries\s*\([\w\d]+\s+(.+?)\)", content, re.DOTALL)
+            link_libs = re.findall(
+                r"target_link_libraries\s*\([\w\d]+\s+(.+?)\)", content, re.DOTALL
+            )
             for lib_block in link_libs:
                 for line in lib_block.splitlines():
                     tokens = line.strip().split()
@@ -113,6 +118,7 @@ def extract_cmake_dependencies(project_dir: str) -> List[str]:
         pass
 
     return sorted(dependencies)
+
 
 def extract_repo_dependencies(project_path: str) -> Dict[str, List[str]]:
     """
@@ -146,5 +152,5 @@ def extract_repo_dependencies(project_path: str) -> Dict[str, List[str]]:
     return {
         "external_includes": system_headers,
         "internal_includes": local_headers,
-        "cmake_dependencies": cmake_deps
+        "cmake_dependencies": cmake_deps,
     }

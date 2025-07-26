@@ -35,9 +35,13 @@ import os
 from typing import Dict, List, Any
 from clang.cindex import Index, CursorKind
 from inspect4cpp.utils.file_utils import collect_all_files
+
 # from inspect4cpp.analyzers.ast_parser import get_source_segment  # optional if source not used
 
-def extract_function_body_features(project_path: str) -> Dict[str, List[Dict[str, Any]]]:
+
+def extract_function_body_features(
+    project_path: str,
+) -> Dict[str, List[Dict[str, Any]]]:
     """
     Extracts metadata for all non-main function definitions in C/C++ source files within a project.
 
@@ -71,23 +75,25 @@ def extract_function_body_features(project_path: str) -> Dict[str, List[Dict[str
 
             for cursor in tu.cursor.walk_preorder():
                 # Skip anything that is not a top-level function declaration
-                if cursor.kind == CursorKind.FUNCTION_DECL and cursor.spelling != "main":
+                if (
+                    cursor.kind == CursorKind.FUNCTION_DECL
+                    and cursor.spelling != "main"
+                ):
                     # Make sure it's defined in the current file (not included via header)
                     if cursor.location.file and cursor.location.file.name != path:
                         continue
 
                     func_data = {
                         "name": cursor.spelling,
-                        "return_type": cursor.result_type.spelling if cursor.result_type else "",
+                        "return_type": (
+                            cursor.result_type.spelling if cursor.result_type else ""
+                        ),
                         "line": cursor.location.line,
                         "column": cursor.location.column,
                         "parameters": [
-                            {
-                                "name": arg.spelling,
-                                "type": arg.type.spelling
-                            }
+                            {"name": arg.spelling, "type": arg.type.spelling}
                             for arg in cursor.get_arguments()
-                        ]
+                        ],
                         # Optional:
                         # "source": get_source_segment(cursor)
                     }

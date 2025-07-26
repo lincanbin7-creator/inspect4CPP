@@ -43,6 +43,7 @@ Each parser returns a dictionary with the following keys:
 import os
 import re
 
+
 def parse_cmake_project(project_dir: str, parsed_dirs=None) -> dict:
     """
     Recursively parse a C++ project's CMakeLists.txt files to extract build metadata.
@@ -79,7 +80,7 @@ def parse_cmake_project(project_dir: str, parsed_dirs=None) -> dict:
         "source_files": [],
         "dependencies": [],
         "warnings": [],
-        "error": None
+        "error": None,
     }
 
     if not os.path.isfile(cmake_file):
@@ -99,7 +100,9 @@ def parse_cmake_project(project_dir: str, parsed_dirs=None) -> dict:
         result["project_name"] = project_match.group(1)
 
     # Detect targets
-    exe_targets = re.findall(r"add_executable\s*\(\s*([^\s\)]+)", content, re.IGNORECASE)
+    exe_targets = re.findall(
+        r"add_executable\s*\(\s*([^\s\)]+)", content, re.IGNORECASE
+    )
     lib_targets = re.findall(r"add_library\s*\(\s*([^\s\)]+)", content, re.IGNORECASE)
     exe_targets = [name for name in exe_targets if not re.search(r"\$\{.*?\}", name)]
     result["run"] = sorted({f"./{name}" for name in exe_targets})
@@ -112,7 +115,9 @@ def parse_cmake_project(project_dir: str, parsed_dirs=None) -> dict:
         result["warnings"].append("No add_executable or add_library found.")
 
     # Extract source files
-    result["source_files"] = re.findall(r"\b\S+\.(?:cpp|cc|cxx|c)\b", content, re.IGNORECASE)
+    result["source_files"] = re.findall(
+        r"\b\S+\.(?:cpp|cc|cxx|c)\b", content, re.IGNORECASE
+    )
 
     # Extract dependencies
     find_packages = re.findall(r"find_package\s*\(\s*([^\s\)]+)", content)
@@ -173,7 +178,7 @@ def parse_makefile_project(project_dir: str, parsed_dirs=None) -> dict:
         "source_files": [],
         "dependencies": [],
         "warnings": [],
-        "error": None
+        "error": None,
     }
 
     if not os.path.isfile(makefile_path):
@@ -188,7 +193,9 @@ def parse_makefile_project(project_dir: str, parsed_dirs=None) -> dict:
         return result
 
     # Extract targets
-    result["targets"] = sorted(set(re.findall(r"^(\w[\w\-\.]*)\s*:", content, re.MULTILINE)))
+    result["targets"] = sorted(
+        set(re.findall(r"^(\w[\w\-\.]*)\s*:", content, re.MULTILINE))
+    )
 
     # Detect executable commands (heuristic using -o)
     for tgt in result["targets"]:
@@ -210,7 +217,10 @@ def parse_makefile_project(project_dir: str, parsed_dirs=None) -> dict:
     result["dependencies"] = sorted(set(re.findall(r"-l(\w+)", content)))
 
     # Recursively parse sub-Makefiles
-    subdirs = re.findall(r'(?:include\s+([\w\/\.\-]+Makefile)|\$\(\s*MAKE\s*\)\s+-C\s+([\w\/\.\-]+))', content)
+    subdirs = re.findall(
+        r"(?:include\s+([\w\/\.\-]+Makefile)|\$\(\s*MAKE\s*\)\s+-C\s+([\w\/\.\-]+))",
+        content,
+    )
     for match in subdirs:
         subdir = match[0] or match[1]
         sub_path = os.path.join(project_dir, os.path.dirname(subdir))

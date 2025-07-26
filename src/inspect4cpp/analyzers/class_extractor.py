@@ -35,6 +35,7 @@ import os
 from clang.cindex import Cursor, CursorKind, AccessSpecifier
 from typing import List, Dict, Any
 
+
 def extract_classes(cursor: Cursor, base_dir: str = "") -> List[Dict[str, Any]]:
     """
     Recursively traverse the Clang AST to extract metadata from all class-like declarations
@@ -67,7 +68,7 @@ def extract_classes(cursor: Cursor, base_dir: str = "") -> List[Dict[str, Any]]:
         """
         raw = node.raw_comment
         if raw:
-            return raw.strip().replace('\r\n', '\n')
+            return raw.strip().replace("\r\n", "\n")
         return None
 
     def format_loc(loc, base_dir: str = "") -> str:
@@ -140,7 +141,7 @@ def extract_classes(cursor: Cursor, base_dir: str = "") -> List[Dict[str, Any]]:
             elif kind in (
                 CursorKind.CXX_METHOD,
                 CursorKind.CONSTRUCTOR,
-                CursorKind.DESTRUCTOR
+                CursorKind.DESTRUCTOR,
             ):
                 method: Dict[str, Any] = {
                     "name": child.spelling,

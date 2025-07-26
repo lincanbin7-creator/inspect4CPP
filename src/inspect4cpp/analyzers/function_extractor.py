@@ -50,7 +50,10 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-def extract_functions(cursor: Cursor, file_path: Optional[str] = None) -> Dict[str, Dict[str, Any]]:
+
+def extract_functions(
+    cursor: Cursor, file_path: Optional[str] = None
+) -> Dict[str, Dict[str, Any]]:
     """
     Extract function-level metadata from a Clang AST cursor in a format compatible with inspect4py-style tools.
 
@@ -81,7 +84,7 @@ def extract_functions(cursor: Cursor, file_path: Optional[str] = None) -> Dict[s
         return {
             "short_description": "",
             "long_description": "",
-            "full": raw.strip().replace('\r\n', '\n') if raw else ""
+            "full": raw.strip().replace("\r\n", "\n") if raw else "",
         }
 
     def get_source_code(node: Cursor) -> Optional[str]:
@@ -96,7 +99,9 @@ def extract_functions(cursor: Cursor, file_path: Optional[str] = None) -> Dict[s
         """Format location safely."""
         return (loc.file.name, loc.line) if loc.file else (file_path or "unknown", 0)
 
-    def analyze_function_body(node: Cursor) -> Tuple[List[str], List[str], Dict[str, str]]:
+    def analyze_function_body(
+        node: Cursor,
+    ) -> Tuple[List[str], List[str], Dict[str, str]]:
         """Extract function calls, returns, and variable-assignments from the body."""
         calls = []
         returns = []
@@ -134,8 +139,12 @@ def extract_functions(cursor: Cursor, file_path: Optional[str] = None) -> Dict[s
     def visit(node: Cursor, class_context: Optional[str] = None):
         kind = node.kind
 
-        if kind in (CursorKind.FUNCTION_DECL, CursorKind.CXX_METHOD,
-                    CursorKind.CONSTRUCTOR, CursorKind.DESTRUCTOR):
+        if kind in (
+            CursorKind.FUNCTION_DECL,
+            CursorKind.CXX_METHOD,
+            CursorKind.CONSTRUCTOR,
+            CursorKind.DESTRUCTOR,
+        ):
 
             file_name, lineno = format_location(node.location)
             params = list(node.get_arguments() or [])
@@ -149,24 +158,37 @@ def extract_functions(cursor: Cursor, file_path: Optional[str] = None) -> Dict[s
                 "doc": get_doc(node),
                 "args": arg_names,
                 "annotated_arg_types": arg_types,
-                "annotated_return_type": node.result_type.spelling if node.result_type else None,
+                "annotated_return_type": (
+                    node.result_type.spelling if node.result_type else None
+                ),
                 "min_max_lineno": {
                     "min_lineno": node.extent.start.line,
-                    "max_lineno": node.extent.end.line
+                    "max_lineno": node.extent.end.line,
                 },
                 "class_name": class_context,
-                "is_method": kind in (CursorKind.CXX_METHOD, CursorKind.CONSTRUCTOR, CursorKind.DESTRUCTOR),
+                "is_method": kind
+                in (
+                    CursorKind.CXX_METHOD,
+                    CursorKind.CONSTRUCTOR,
+                    CursorKind.DESTRUCTOR,
+                ),
                 "is_constructor": kind == CursorKind.CONSTRUCTOR,
                 "is_destructor": kind == CursorKind.DESTRUCTOR,
                 "is_static": getattr(node, "is_static_method", lambda: False)(),
                 "is_virtual": getattr(node, "is_virtual_method", lambda: False)(),
-                "access": str(node.access_specifier) if node.access_specifier != AccessSpecifier.INVALID else None,
-                "has_body": any(c.kind == CursorKind.COMPOUND_STMT for c in node.get_children()),
+                "access": (
+                    str(node.access_specifier)
+                    if node.access_specifier != AccessSpecifier.INVALID
+                    else None
+                ),
+                "has_body": any(
+                    c.kind == CursorKind.COMPOUND_STMT for c in node.get_children()
+                ),
                 "functions": {},  # Nested functions (e.g., lambdas)
                 "calls": [],
                 "returns": [],
                 "store_vars_calls": {},
-                "source": get_source_code(node)
+                "source": get_source_code(node),
             }
 
             if func_info["has_body"]:
@@ -188,10 +210,9 @@ def extract_functions(cursor: Cursor, file_path: Optional[str] = None) -> Dict[s
     visit(cursor)
     return functions
 
+
 def extract_functions_from_file(
-    filepath: str,
-    clang_args: List[str] = [],
-    base_dir: str = ""
+    filepath: str, clang_args: List[str] = [], base_dir: str = ""
 ) -> Dict[str, Dict[str, Any]]:
     """
     Parse a single C++ source file and extract function-level metadata using Clang AST.
