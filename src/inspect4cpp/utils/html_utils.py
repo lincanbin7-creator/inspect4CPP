@@ -1,7 +1,33 @@
+"""
+html_utils.py
+
+Utility functions for exporting structured analysis results (e.g., JSON metadata,
+call graphs, project summaries) to HTML format.
+
+Features
+--------
+- Convert any JSON-compatible data structure into HTML tables using `json2html`
+- Render call graphs with custom headers ("Caller", "Callee(s)")
+- Render project-level information (README, license, stars) with basic styling
+- Optionally save all HTML output to disk
+
+Dependencies
+------------
+- json2html
+- markdown
+
+Functions
+---------
+- json_output_to_html: Convert generic JSON data to a styled HTML table.
+- json_output_to_html_with_titles: Render call graph dictionaries with table headers.
+- render_project_info_html: Generate a styled HTML report for project-level metadata.
+"""
+
 import os
 from typing import Dict, Optional, Any
 from json2html import json2html
 import markdown
+
 
 def json_output_to_html(data: Dict[str, Any], output_path: Optional[str] = None) -> str:
     """
@@ -32,7 +58,10 @@ def json_output_to_html(data: Dict[str, Any], output_path: Optional[str] = None)
 
     return html_content
 
-def json_output_to_html_with_titles(data: Dict[str, Any], output_path: Optional[str] = None) -> str:
+
+def json_output_to_html_with_titles(
+    data: Dict[str, Any], output_path: Optional[str] = None
+) -> str:
     """
     Convert a call graph dictionary to an HTML table with column titles ("Caller" and "Callee(s)"),
     using json2html for formatting and matching the original HTML style.
@@ -51,12 +80,12 @@ def json_output_to_html_with_titles(data: Dict[str, Any], output_path: Optional[
     # Replace only the first <table border="1"> with a version that includes thead
     if "<table border=" in raw_html:
         raw_html = raw_html.replace(
-            "<table border=\"1\">",
+            '<table border="1">',
             (
-                "<table border=\"1\">\n"
+                '<table border="1">\n'
                 "<thead><tr><th>Caller</th><th>Callee(s)</th></tr></thead>"
             ),
-            1
+            1,
         )
 
     html_content = (
@@ -74,7 +103,10 @@ def json_output_to_html_with_titles(data: Dict[str, Any], output_path: Optional[
 
     return html_content
 
-def render_project_info_html(info: Dict[str, any], output_path: Optional[str] = None) -> str:
+
+def render_project_info_html(
+    info: Dict[str, any], output_path: Optional[str] = None
+) -> str:
     """
     Generate an HTML report for project-level metadata, including README, license, and stars.
 
@@ -94,14 +126,16 @@ def render_project_info_html(info: Dict[str, any], output_path: Optional[str] = 
         "<style>body{font-family:Arial,sans-serif;padding:20px;} pre{background:#f9f9f9;padding:1em;} h2{color:#2a5d9f;}</style>",
         "</head>",
         "<body>",
-        "<h1>Project Information</h1>"
+        "<h1>Project Information</h1>",
     ]
 
     # README section (markdown rendered)
     readme = info.get("readme", "").strip()
     if readme:
         html.append("<h2>README</h2>")
-        html.append(f"<div>{markdown.markdown(readme, extensions=['extra', 'tables'])}</div>")
+        html.append(
+            f"<div>{markdown.markdown(readme, extensions=['extra', 'tables'])}</div>"
+        )
 
     # License section
     license_info = info.get("license", {})
