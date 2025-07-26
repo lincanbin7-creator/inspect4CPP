@@ -1,3 +1,36 @@
+"""
+body_detector.py
+======================================================================
+
+This module provides functionality to analyse C and C++ source files within a project
+and extract structured metadata for all non-main function definitions.
+
+Key Features
+------------
+- Recursively traverses a given project directory to collect C/C++ source and header files.
+- Parses each file using libclang to construct an abstract syntax tree (AST).
+- Identifies top-level function definitions (excluding `main`) that are defined within
+  the source file itself (not just declared or included via headers).
+- Extracts metadata such as function name, return type, location (line and column),
+  and function parameters (name and type).
+
+Returned Data Format
+--------------------
+The output is a dictionary mapping relative file paths to lists of functions found in each file.
+Each function is represented as a dictionary with the following structure:
+    - name (str): The function name.
+    - return_type (str): The return type of the function.
+    - line (int): Line number of the function definition.
+    - column (int): Column number of the function definition.
+    - parameters (List[Dict[str, str]]): Each parameter has 'name' and 'type'.
+
+Dependencies
+------------
+- Python 3.8+
+- `clang` (via `libclang` and `clang.cindex`)
+- `inspect4cpp.utils.file_utils.collect_all_files` for file collection
+"""
+
 import os
 from typing import Dict, List, Any
 from clang.cindex import Index, CursorKind
