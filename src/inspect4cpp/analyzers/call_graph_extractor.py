@@ -1,38 +1,40 @@
+"""
+call_graph.py – Static Function Call Graph Extractor using libclang
+===================================================================
+
+This module provides functionality to traverse the Clang Abstract Syntax Tree (AST)
+and extract a static call graph from C/C++ source code.
+
+Features
+--------
+- Supports free functions, member functions, constructors, and destructors
+- Captures recursive calls and multiple calls to the same callee
+- Constructs fully qualified names using semantic scope (namespaces, classes)
+- Ignores macro expansion, conditional compilation, and template instantiation
+- Suitable for static analysis, dependency visualisation, and refactoring tools
+"""
+
+from collections import defaultdict
 from clang.cindex import CursorKind
+
 
 def extract_call_graph(cursor):
     """
-    Traverse the AST (Abstract Syntax Tree) and extract caller–callee relationships 
-    from a C++ source file using libclang.
-
-    This function supports:
-    - Free functions
-    - Member functions (methods)
-    - Constructors and destructors
-    - Recursive function calls
-    - Fully qualified names using semantic parent traversal
+    Traverse the AST and extract caller–callee relationships from a C++ source file.
 
     Args:
         cursor (clang.cindex.Cursor): Root AST cursor, typically from a TranslationUnit.
 
     Returns:
-        Dict[str, List[str]]: A dictionary mapping each fully qualified caller name 
-        to a list of fully qualified callee names.
-
-        Example:
-            {
-                "main": ["foo", "bar"],
-                "foo": ["baz"],
-                "bar": []
-            }
+        Dict[str, List[str]]: A dictionary mapping each fully qualified caller name
+        to a list of fully qualified callee names (duplicates removed).
     """
-    call_map = {}  # Maps caller -> list of callees
+    call_map = defaultdict(set)  # caller -> set of callees
     current_function = None
 
     def get_qualified_name(node):
         """
-        Construct the fully qualified name of a declaration or reference by 
-        walking up through semantic parents (e.g., namespace/class scopes).
+        Construct the fully qualified name of a declaration or reference.
 
         Args:
             node (clang.cindex.Cursor): AST node to resolve.
@@ -49,51 +51,64 @@ def extract_call_graph(cursor):
                 CursorKind.DESTRUCTOR,
                 CursorKind.CLASS_DECL,
                 CursorKind.STRUCT_DECL,
-                CursorKind.NAMESPACE
+                CursorKind.NAMESPACE,
             ):
-                names.insert(0, node.spelling)
+                if node.spelling:
+                    names.insert(0, node.spelling)
             node = node.semantic_parent
         return "::".join(names)
 
     def visit(node):
         """
-        Recursively visit AST nodes to detect function definitions and 
-        function call expressions.
+        Recursively traverse the Clang AST starting from the given node.
 
-        For each function, we track its callees and store the mapping.
+        - Detects and enters function, method, constructor, and destructor declarations.
+        - Records all `CALL_EXPR` nodes as callee references under the current function.
+        - Preserves caller context using `current_function` and restores it after recursion.
+
+        Args:
+            node (clang.cindex.Cursor): The current AST node to process.
         """
         nonlocal current_function
 
-        if node.kind in (CursorKind.FUNCTION_DECL, CursorKind.CXX_METHOD):
-            # Entering a new function definition
+        if node.kind in (
+            CursorKind.FUNCTION_DECL,
+            CursorKind.CXX_METHOD,
+            CursorKind.CONSTRUCTOR,
+            CursorKind.DESTRUCTOR,
+        ):
+            # Start of a new function definition
             prev_function = current_function
             current_function = get_qualified_name(node)
 
-            if current_function and current_function not in call_map:
-                call_map[current_function] = []
+            if current_function:
+                call_map.setdefault(current_function, set())
 
             for child in node.get_children():
                 visit(child)
 
-            current_function = prev_function  # Restore previous scope
+            current_function = prev_function  # Restore caller context
 
         elif node.kind == CursorKind.CALL_EXPR:
+            # Handle a function call expression
             if current_function:
-                # Try to resolve the name of the callee
                 callee = (
                     get_qualified_name(node.referenced)
-                    if node.referenced else "<unknown>"
+                    if node.referenced
+                    else "<unknown>"
                 )
-                call_map.setdefault(current_function, []).append(callee)
+                call_map[current_function].add(callee)
 
             for child in node.get_children():
                 visit(child)
 
         else:
-            # Continue walking the AST
+            # Recurse on all other children
             for child in node.get_children():
                 visit(child)
 
-    # Start AST traversal
+    # Begin traversal from the root
     visit(cursor)
-    return call_map
+
+    # Convert sets to sorted lists for output consistency
+    return {caller: sorted(callees) for caller, callees in call_map.items()}
