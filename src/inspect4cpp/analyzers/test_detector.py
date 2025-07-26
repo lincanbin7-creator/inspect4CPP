@@ -1,40 +1,47 @@
-# test_detector.py
 """
-C/C++ test detector.
+test_detector.py
+=================================================
 
-Detects test source files in a project tree and tries to infer which unit-test
-framework(s) they use. It relies on:
+This module analyzes a C/C++ project directory to identify test-related source files
+and infer which unit testing frameworks they use (e.g., GoogleTest, Catch2, Boost.Test, etc.).
 
-1. Path / filename heuristics (e.g. directories or files containing
-   “test”, “spec”, “testcase”, …).
-2. Framework-specific regexes for includes and macros (GoogleTest, Catch2,
-   doctest, Boost.Test, QtTest, CppUTest, Criterion, Unity, ...).
-3. Lightweight custom-test signals (main/assert/PASS/FAIL). A file is only
-   considered “Custom” when it matches *more than just* a lone `main()`.
+Detection Heuristics
+--------------------
+The scanner uses a combination of techniques:
+1. **Path and filename keywords**: e.g., files/folders containing "test", "spec", "qa", etc.
+2. **Regex-based signature detection**:
+   - `#include` directives unique to each framework
+   - Macros and test case declarations (e.g., `TEST`, `BOOST_AUTO_TEST_CASE`)
+3. **Custom test signal patterns**:
+   - Use of `main()`, `assert()`, or hardcoded markers like "PASS", "FAIL", etc.
 
-The scan is parallelized with a thread pool for performance.  The result
-contains a summary and per-file details including confidence scores.
+Performance
+-----------
+- File scanning is parallelized using a thread pool (`ThreadPoolExecutor`)
+- Scans only file headers (up to `max_bytes`) for efficiency
 
-Example
--------
+Extension
+---------
+- Custom frameworks can be added via `extra_framework_defs`
+- Additional file/path heuristics via `extra_keywords`
+
+Example Usage
+-------------
 >>> from test_detector import detect_tests_in_project
->>> result = detect_tests_in_project("./my_project")
->>> print(result["framework"])            # e.g. "GoogleTest"
->>> print(result["test_files"][:3])       # relative paths
->>> for f in result["files_detail"][:2]:
-...     print(f["path"], f["confidence"], f["frameworks"])
+>>> result = detect_tests_in_project("my_project")
+>>> print(result["framework"])        # e.g., "GoogleTest"
+>>> print(result["test_files"])       # list of detected test file paths
+>>> print(result["framework_summary"]) # {'GoogleTest': 3, 'Custom': 1}
 
-You can extend detection via `extra_framework_defs` and `extra_keywords`.
-
-Return Structure
----------------
+Return Format
+-------------
 {
-    "test_files": [ "rel/path/to/test.cpp", ... ],
-    "framework": "GoogleTest",                      # dominant framework
+    "test_files": [ "path/to/test.cpp", ... ],
+    "framework": "GoogleTest",  # Most frequent framework (may be None)
     "detected_macros": [ "\\bTEST\\s*\\(", ... ],
     "files_detail": [
         {
-            "path": "rel/path.cpp",
+            "path": "test/foo_test.cpp",
             "frameworks": ["GoogleTest"],
             "macros": [...],
             "includes": [...],
@@ -43,7 +50,11 @@ Return Structure
         },
         ...
     ],
-    "framework_summary": { "GoogleTest": 5, "Custom": 2, ... }
+    "framework_summary": {
+        "GoogleTest": 3,
+        "Custom": 1,
+        ...
+    }
 }
 """
 
@@ -67,53 +78,69 @@ except Exception:  # pragma: no cover
 SOURCE_SUFFIXES = (".c", ".cc", ".cpp", ".cxx", ".h", ".hpp")
 
 DEFAULT_TEST_NAME_KEYWORDS: Tuple[str, ...] = (
-    "test", "tests", "testcase", "testcases", "spec", "specs",
-    "unittest", "it", "integration", "functional", "e2e", "qa",
+    "test",
+    "tests",
+    "testcase",
+    "testcases",
+    "spec",
+    "specs",
+    "unittest",
+    "it",
+    "integration",
+    "functional",
+    "e2e",
+    "qa",
 )
 
 RAW_FRAMEWORK_DEFS: Dict[str, Dict[str, List[str]]] = {
     "Catch2": {
         "include": [r'#include\s*["<]catch2?/catch\.hpp[">]'],
-        "macro":   [r'\bTEST_CASE\s*\(', r'\bSCENARIO\s*\('],
+        "macro": [r"\bTEST_CASE\s*\(", r"\bSCENARIO\s*\("],
     },
     "GoogleTest": {
         "include": [r'#include\s*["<]gtest/gtest\.h[">]'],
-        "macro":   [r'\bTEST\s*\(', r'\bTEST_F\s*\(', r'\bTEST_P\s*\(', r'\bTYPED_TEST\s*\('],
+        "macro": [
+            r"\bTEST\s*\(",
+            r"\bTEST_F\s*\(",
+            r"\bTEST_P\s*\(",
+            r"\bTYPED_TEST\s*\(",
+        ],
     },
     "Boost.Test": {
         "include": [r'#include\s*["<]boost/test/unit_test\.hpp[">]'],
-        "macro":   [r'\bBOOST_(AUTO|FIXTURE|DATA)_TEST_CASE\b'],
+        "macro": [r"\bBOOST_(AUTO|FIXTURE|DATA)_TEST_CASE\b"],
     },
     "doctest": {
         "include": [r'#include\s*["<]doctest\.h[">]'],
-        "macro":   [r'\bTEST_CASE\s*\(', r'\bSUBCASE\s*\('],
+        "macro": [r"\bTEST_CASE\s*\(", r"\bSUBCASE\s*\("],
     },
     "QtTest": {
-        "include": [r'#include\s*<QtTest/.*>'],
-        "macro":   [r'\bQTEST_(APPLESS|MAIN)\b', r'\bQVERIFY\b', r'\bQCOMPARE\b'],
+        "include": [r"#include\s*<QtTest/.*>"],
+        "macro": [r"\bQTEST_(APPLESS|MAIN)\b", r"\bQVERIFY\b", r"\bQCOMPARE\b"],
     },
     "CppUTest": {
         "include": [r'#include\s*["<]CppUTest/TestHarness\.h[">]'],
-        "macro":   [r'\bTEST_GROUP\s*\(', r'\bTEST\s*\('],
+        "macro": [r"\bTEST_GROUP\s*\(", r"\bTEST\s*\("],
     },
     "Criterion": {
         "include": [r'#include\s*["<]criterion/criterion\.h[">]'],
-        "macro":   [r'\bTest\s*\('],
+        "macro": [r"\bTest\s*\("],
     },
     "Unity": {
         "include": [r'#include\s*["<]unity\.h[">]'],
-        "macro":   [r'\bTEST_ASSERT_\w+\s*\('],
+        "macro": [r"\bTEST_ASSERT_\w+\s*\("],
     },
 }
 
 # Individual custom signals
-MAIN_SIGN = r'\bmain\s*\('
+MAIN_SIGN = r"\bmain\s*\("
 CUSTOM_TEST_SIGNS = [
     MAIN_SIGN,
-    r'\bassert\s*\(',
-    r'#include\s*<cassert>',
-    r'"PASS"', r'"FAIL"',
-    r'\btests?_failed\b',
+    r"\bassert\s*\(",
+    r"#include\s*<cassert>",
+    r'"PASS"',
+    r'"FAIL"',
+    r"\btests?_failed\b",
 ]
 
 
@@ -134,12 +161,13 @@ class DetectedTestFile:
         self.confidence = max(self.confidence, other.confidence)
 
 
-def _compile_framework_defs(raw_defs: Dict[str, Dict[str, List[str]]]
-                            ) -> Dict[str, Dict[str, List[Pattern[str]]]]:
+def _compile_framework_defs(
+    raw_defs: Dict[str, Dict[str, List[str]]],
+) -> Dict[str, Dict[str, List[Pattern[str]]]]:
     return {
         fw: {
             "include": [re.compile(p, re.IGNORECASE) for p in defs.get("include", [])],
-            "macro":   [re.compile(p, re.IGNORECASE) for p in defs.get("macro", [])],
+            "macro": [re.compile(p, re.IGNORECASE) for p in defs.get("macro", [])],
         }
         for fw, defs in raw_defs.items()
     }
@@ -185,13 +213,15 @@ def _read_head(path: Path, size: int) -> str:
         return ""
 
 
-def _scan_file(path: Path,
-               root: Path,
-               compiled_defs: Dict[str, Dict[str, List[Pattern[str]]]],
-               compiled_custom: List[Pattern[str]],
-               keywords: Tuple[str, ...],
-               max_bytes: int,
-               relpath_cache: Dict[Path, str]) -> Optional[DetectedTestFile]:
+def _scan_file(
+    path: Path,
+    root: Path,
+    compiled_defs: Dict[str, Dict[str, List[Pattern[str]]]],
+    compiled_custom: List[Pattern[str]],
+    keywords: Tuple[str, ...],
+    max_bytes: int,
+    relpath_cache: Dict[Path, str],
+) -> Optional[DetectedTestFile]:
     """Scan a single file and return a DetectedTestFile if it looks like a test."""
     if path.suffix.lower() not in SOURCE_SUFFIXES:
         return None
@@ -208,7 +238,7 @@ def _scan_file(path: Path,
     # Framework detection
     for fw, pats in compiled_defs.items():
         include_hits = [p.pattern for p in pats["include"] if p.search(content)]
-        macro_hits   = [p.pattern for p in pats["macro"]   if p.search(content)]
+        macro_hits = [p.pattern for p in pats["macro"] if p.search(content)]
         if include_hits or macro_hits:
             detected.frameworks.append(fw)
             detected.includes.extend(include_hits)
@@ -247,13 +277,15 @@ def _scan_file(path: Path,
     return detected
 
 
-def detect_tests_in_project(project_path: str,
-                            max_bytes: int = 65_536,
-                            workers: Optional[int] = None,
-                            extra_framework_defs: Optional[Dict[str, Dict[str, List[str]]]] = None,
-                            extra_keywords: Optional[Iterable[str]] = None,
-                            scan_headers: bool = True,
-                            scan_even_if_no_path_hint: bool = False) -> Dict:
+def detect_tests_in_project(
+    project_path: str,
+    max_bytes: int = 65_536,
+    workers: Optional[int] = None,
+    extra_framework_defs: Optional[Dict[str, Dict[str, List[str]]]] = None,
+    extra_keywords: Optional[Iterable[str]] = None,
+    scan_headers: bool = True,
+    scan_even_if_no_path_hint: bool = False,
+) -> Dict:
     """
     Scan a project directory and detect C/C++ test files and their frameworks.
 
@@ -306,8 +338,14 @@ def detect_tests_in_project(project_path: str,
         if not scan_even_if_no_path_hint and not _path_looks_like_test(p, keywords):
             return None
         return executor.submit(
-            _scan_file, p, root, compiled_defs, COMPILED_CUSTOM_SIGNS,
-            keywords, max_bytes, rel_cache
+            _scan_file,
+            p,
+            root,
+            compiled_defs,
+            COMPILED_CUSTOM_SIGNS,
+            keywords,
+            max_bytes,
+            rel_cache,
         )
 
     futures = []
@@ -336,7 +374,9 @@ def detect_tests_in_project(project_path: str,
         for fw in f.frameworks:
             framework_summary[fw] = framework_summary.get(fw, 0) + 1
 
-    dominant_framework = max(framework_summary, key=framework_summary.get) if framework_summary else None
+    dominant_framework = (
+        max(framework_summary, key=framework_summary.get) if framework_summary else None
+    )
 
     return {
         "test_files": sorted(f.path for f in files_final),
