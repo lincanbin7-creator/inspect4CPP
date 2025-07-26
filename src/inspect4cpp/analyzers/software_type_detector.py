@@ -1,20 +1,26 @@
 """
-Module: software_type_detector
+software_type_detector.py
+=====================================================================================
 
-Classify a repository as one of:
-  - "library": contains library targets or packages without executables
-  - "application": defines executables or scripts intended for direct execution
-  - "package": language-specific package (e.g., Python package, Node.js package)
-  - "script": standalone script files with a shebang (#!/...)
-  - "unknown": unable to determine category
+This module attempts to determine the type of a software project using static analysis
+of common build/configuration files and script metadata.
 
-Heuristics (in order of priority):
-  1. CMakeLists.txt: check for add_executable or add_library
-  2. Makefile: parse for run or library-style targets
-  3. package.json: bin field or general structure
-  4. setup.py / pyproject.toml: Python package
-  5. Scripts with shebang (e.g., .py / .sh)
-  6. Fallback to unknown
+Supported Classification Types:
+-------------------------------
+- "application" : Project defines executables (e.g., via CMake, Makefile, or package.json `bin`)
+- "library"     : Contains library targets or modules, not intended for direct execution
+- "package"     : Structured package in a specific language (e.g., Python, Node.js)
+- "script"      : Standalone script(s) with shebang (e.g., .py, .sh)
+- "unknown"     : Type could not be determined with available heuristics
+
+Heuristics Applied (in order):
+------------------------------
+1. **CMakeLists.txt**: Detects `add_executable()` or `add_library()`
+2. **Makefile**: Parses targets (using `inspect4cpp` Makefile parser)
+3. **package.json**: Checks for `bin` entry (Node.js apps) or treats as package
+4. **Python metadata**: Presence of `setup.py` or `pyproject.toml`
+5. **Script shebang**: Files with `#!` in `.py` or `.sh`
+6. Fallback: returns "unknown"
 """
 
 import os
@@ -22,6 +28,7 @@ import re
 import json
 from typing import Dict, Optional
 from inspect4cpp.analyzers.build_parser import parse_makefile_project
+
 
 def find_file_recursive(root: str, filename: str) -> Optional[str]:
     """
@@ -38,6 +45,7 @@ def find_file_recursive(root: str, filename: str) -> Optional[str]:
         if filename in files:
             return os.path.join(dirpath, filename)
     return None
+
 
 def classify_repo_type(path: str) -> str:
     """
@@ -87,7 +95,9 @@ def classify_repo_type(path: str) -> str:
             return "package"
 
     # 4. Detect Python package
-    if find_file_recursive(path, "setup.py") or find_file_recursive(path, "pyproject.toml"):
+    if find_file_recursive(path, "setup.py") or find_file_recursive(
+        path, "pyproject.toml"
+    ):
         return "package"
 
     # 5. Detect standalone scripts by shebang
@@ -106,6 +116,7 @@ def classify_repo_type(path: str) -> str:
 
     # 6. Unknown type
     return "unknown"
+
 
 def detect_software_type(path: str) -> Dict[str, str]:
     """
