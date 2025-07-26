@@ -1,3 +1,35 @@
+"""
+structure_tree.py
+=======================================================================
+
+This module provides functionality to recursively build a JSON-like representation
+of a project’s directory structure, specifically tailored for C/C++ codebases.
+
+Key Features:
+-------------
+- Recursively scans a given root directory
+- Filters files to include only source/header files (e.g., .cpp, .h, .hpp, .c, .cc)
+- Optionally skips hidden files and folders
+- Returns a nested dictionary structure suitable for visualisation or further processing
+
+Function:
+---------
+- `build_directory_tree(path, ignore_hidden=True, allowed_exts=(...))`
+    Builds a nested dictionary representing the folder hierarchy and relevant files.
+
+Returns:
+--------
+A dictionary with structure:
+{
+    "name": "folder_name",
+    "type": "directory",
+    "children": [
+        { "name": "file.cpp", "type": "file" },
+        { "name": "subdir", "type": "directory", "children": [...] }
+    ]
+}
+"""
+
 import os
 
 def build_directory_tree(path, ignore_hidden=True, allowed_exts=(".cpp", ".h", ".hpp", ".c", ".cc")):
