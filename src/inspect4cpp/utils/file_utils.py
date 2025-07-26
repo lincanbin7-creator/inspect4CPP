@@ -1,10 +1,28 @@
+"""
+file_utils.py
+
+Utilities for collecting C++ source files from directories and files.
+
+This module provides high-level functions to:
+- Recursively collect all C/C++ files in a directory
+- Filter by common C/C++ extensions
+- Use multi-threading for fast directory traversal
+- Accept both file and directory inputs
+
+Functions
+---------
+- collect_all_files: Gather all C/C++ source/header files with common extensions.
+- collect_cpp_files: Collect C++ source files with support for single file input and parallel directory walking.
+"""
+
 import os
 import concurrent.futures
 from typing import List, Tuple
 
+
 def collect_all_files(
     root_dir: str,
-    extensions: Tuple[str, ...] = (".cpp", ".hpp", ".h", ".cxx", ".cc", ".c")
+    extensions: Tuple[str, ...] = (".cpp", ".hpp", ".h", ".cxx", ".cc", ".c"),
 ) -> List[str]:
     """
     Recursively collect all C/C++ source and header files under the given root directory.
@@ -35,7 +53,14 @@ def collect_all_files(
 
     return collected_files
 
-def process_directory(root: str, dirs: List[str], files: List[str], extensions: List[str], cpp_files: List[str]) -> None:
+
+def process_directory(
+    root: str,
+    dirs: List[str],
+    files: List[str],
+    extensions: List[str],
+    cpp_files: List[str],
+) -> None:
     """
     Processes a directory to find C++ source files and appends them to cpp_files.
 
@@ -51,11 +76,12 @@ def process_directory(root: str, dirs: List[str], files: List[str], extensions: 
             full_path = os.path.abspath(os.path.join(root, f))
             cpp_files.append(full_path)
 
+
 def collect_cpp_files(
     path: str,
     recursive: bool = True,
     extensions: List[str] = None,
-    max_workers: int = 4
+    max_workers: int = 4,
 ) -> List[str]:
     """
     Collects C++ source files from a given file or directory path.
@@ -72,21 +98,29 @@ def collect_cpp_files(
     Raises:
         ValueError: If path is invalid or no matching files are found.
     """
-    extensions = extensions or ['.cpp', '.cc', '.cxx', '.C']
+    extensions = extensions or [".cpp", ".cc", ".cxx", ".C"]
     cpp_files = []
 
     if os.path.isfile(path):
         if any(path.endswith(ext) for ext in extensions):
             return [os.path.abspath(path)]
         else:
-            raise ValueError(f"File '{path}' does not match C++ extensions: {extensions}")
+            raise ValueError(
+                f"File '{path}' does not match C++ extensions: {extensions}"
+            )
 
     elif os.path.isdir(path):
         futures = []
         with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
             for root, dirs, files in os.walk(path):
-                dirs[:] = [d for d in dirs if not d.startswith('.')] if recursive else []
-                futures.append(executor.submit(process_directory, root, dirs, files, extensions, cpp_files))
+                dirs[:] = (
+                    [d for d in dirs if not d.startswith(".")] if recursive else []
+                )
+                futures.append(
+                    executor.submit(
+                        process_directory, root, dirs, files, extensions, cpp_files
+                    )
+                )
             for future in concurrent.futures.as_completed(futures):
                 future.result()
 
