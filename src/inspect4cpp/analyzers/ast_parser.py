@@ -1,3 +1,56 @@
+"""
+ast_parser.py
+====================================================================
+
+This module provides functionality for dynamically locating and configuring
+libclang, parsing C/C++ source files, printing abstract syntax trees (AST),
+and extracting source code segments corresponding to AST nodes. It is intended
+for use in static analysis tools, development environments, and code auditing systems.
+
+Key Features
+------------
+1. **libclang Resolution**
+   - Checks the `LIBCLANG_PATH` environment variable.
+   - Falls back to platform-specific heuristics and system discovery tools such as
+     `pkg-config` or `ctypes.util.find_library`.
+
+2. **Source File Parsing**
+   - `parse_cpp_file`: Parses individual C++ files, reporting diagnostics and optionally
+     displaying AST structure.
+   - `parse_multiple_cpp_files`: Iteratively parses multiple files and summarises results.
+
+3. **AST Traversal and Inspection**
+   - `print_ast`: Recursively traverses and prints the AST. Supports filtering by node kind
+     and limiting traversal depth.
+
+4. **Source Code Extraction**
+   - `get_source_segment`: Extracts the exact source code spanned by a given Clang AST node,
+     with optional file content caching for efficiency.
+
+Environment Variables
+---------------------
+- `LIBCLANG_PATH`: May be set to the absolute path of the `libclang` shared library
+  (e.g. `.so`, `.dylib`, or `.dll`) to override automatic detection.
+
+Dependencies
+------------
+- Python 3.8 or higher
+- `clang` Python bindings (provided via LLVM)
+- Standard libraries: `os`, `platform`, `ctypes`, `subprocess`, `logging`, etc.
+
+Platform Support
+----------------
+- macOS (e.g., `/opt/homebrew/opt/llvm/lib/libclang.dylib`)
+- Linux (e.g., `/usr/lib/llvm-14/lib/libclang.so`)
+- Windows (e.g., `C:/Program Files/LLVM/bin/libclang.dll`)
+
+Logging
+-------
+The module uses the standard `logging` module (default level: INFO) to report
+status messages, errors, and parsing diagnostics. All errors are logged with
+contextual information to aid debugging and traceability.
+"""
+
 import os
 import platform
 import clang.cindex
@@ -12,16 +65,17 @@ import subprocess
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
 
+
 def get_libclang_path():
     """
     Returns the path to the libclang shared library.
 
     This function first checks the 'LIBCLANG_PATH' environment variable. If it is set and the path exists,
     it returns that path. Otherwise, it falls back to guessing common installation paths based on the OS.
-    
+
     Returns:
         str: Path to the libclang shared library.
-    
+
     Raises:
         RuntimeError: If no valid path can be found.
     """
@@ -32,7 +86,9 @@ def get_libclang_path():
             logger.info(f"Using libclang from environment: {env_path}")
             return env_path
         else:
-            logger.warning(f"LIBCLANG_PATH is set but path does not exist or is not a file: {env_path}")
+            logger.warning(
+                f"LIBCLANG_PATH is set but path does not exist or is not a file: {env_path}"
+            )
 
     # Fallback to automatic detection
     return guess_libclang_path()
@@ -42,17 +98,19 @@ def guess_libclang_path():
     """
     Attempts to locate the libclang shared library by checking common installation paths
     based on the current operating system.
-    
+
     Returns:
         str: Path to the libclang shared library if found.
-    
+
     Raises:
         RuntimeError: If no valid path is found.
     """
     # Try using system-provided lookup (with pkg-config or llvm-config if available)
     try:
         # Use pkg-config if available
-        libname = subprocess.check_output(["pkg-config", "--libs", "clang"]).decode().strip()
+        libname = (
+            subprocess.check_output(["pkg-config", "--libs", "clang"]).decode().strip()
+        )
         if libname and os.path.exists(libname):
             logger.info(f"Found libclang via pkg-config: {libname}")
             return libname
@@ -60,7 +118,7 @@ def guess_libclang_path():
         pass  # If pkg-config fails, fall back to find_library
 
     # If pkg-config is not available, fallback to find_library
-    libname = ctypes.util.find_library('clang')
+    libname = ctypes.util.find_library("clang")
     if libname and os.path.exists(libname):
         logger.info(f"Found libclang via system lookup: {libname}")
         return libname
@@ -72,19 +130,19 @@ def guess_libclang_path():
     if system == "Darwin":  # macOS
         common_paths = [
             "/opt/homebrew/opt/llvm/lib/libclang.dylib",
-            "/usr/local/opt/llvm/lib/libclang.dylib"
+            "/usr/local/opt/llvm/lib/libclang.dylib",
         ]
     elif system == "Linux":
         common_paths = [
             "/usr/lib/llvm-14/lib/libclang.so",
             "/usr/lib/llvm-15/lib/libclang.so",
             "/usr/lib/llvm-16/lib/libclang.so",
-            "/usr/lib/x86_64-linux-gnu/libclang-14.so.1"
+            "/usr/lib/x86_64-linux-gnu/libclang-14.so.1",
         ]
     elif system == "Windows":
         common_paths = [
             "C:/Program Files/LLVM/bin/libclang.dll",
-            "C:/LLVM/bin/libclang.dll"
+            "C:/LLVM/bin/libclang.dll",
         ]
     else:
         raise RuntimeError(f"Unsupported operating system: {system}")
@@ -95,14 +153,17 @@ def guess_libclang_path():
             return path
 
     # If no valid path is found, raise an error
-    raise RuntimeError(f"libclang not found. Please install LLVM or set the LIBCLANG_PATH environment variable. "
-                         f"System: {system}, Architecture: {platform.machine()}")
+    raise RuntimeError(
+        f"libclang not found. Please install LLVM or set the LIBCLANG_PATH environment variable. "
+        f"System: {system}, Architecture: {platform.machine()}"
+    )
+
 
 # Main part to get libclang path and set it in Clang config
 try:
     # Get libclang path
     libclang_path = get_libclang_path()
-    
+
     # Set libclang path in Clang config
     Config.set_library_file(libclang_path)
     logger.info(f"Successfully set libclang path: {libclang_path}")
@@ -113,7 +174,15 @@ except RuntimeError as e:
     # Optionally, raise the exception again or handle further
     raise
 
-def parse_cpp_file(filepath, clang_args=None, check_only=False, verbose=False, show_ast=False, output=None):
+
+def parse_cpp_file(
+    filepath,
+    clang_args=None,
+    check_only=False,
+    verbose=False,
+    show_ast=False,
+    output=None,
+):
     """
     Parses a C++ source file and optionally returns the AST and diagnostics.
 
@@ -139,16 +208,26 @@ def parse_cpp_file(filepath, clang_args=None, check_only=False, verbose=False, s
         raise ValueError(f"The path {filepath} is not a valid file.")
 
     index = clang.cindex.Index.create()
-    clang_args = clang_args or ['-std=c++17']
+    clang_args = clang_args or ["-std=c++17"]
 
     try:
         tu = index.parse(filepath, args=clang_args)
     except clang.cindex.TranslationUnitLoadError as e:
         logger.error(f"Error parsing {filepath}: {str(e)}")
-        return {"success": False, "tu": None, "diagnostics": [str(e)], "filepath": filepath}
+        return {
+            "success": False,
+            "tu": None,
+            "diagnostics": [str(e)],
+            "filepath": filepath,
+        }
     except Exception as e:
         logger.error(f"Unexpected error while parsing {filepath}: {str(e)}")
-        return {"success": False, "tu": None, "diagnostics": [f"Unexpected error: {e}"], "filepath": filepath}
+        return {
+            "success": False,
+            "tu": None,
+            "diagnostics": [f"Unexpected error: {e}"],
+            "filepath": filepath,
+        }
 
     diagnostics = [str(d) for d in tu.diagnostics if d.severity >= 1]
 
@@ -174,10 +253,18 @@ def parse_cpp_file(filepath, clang_args=None, check_only=False, verbose=False, s
         "success": len(diagnostics) == 0,
         "tu": tu,
         "diagnostics": diagnostics,
-        "filepath": filepath
+        "filepath": filepath,
     }
 
-def parse_multiple_cpp_files(filepaths, clang_args=None, check_only=False, verbose=False, show_ast=False, output=None):
+
+def parse_multiple_cpp_files(
+    filepaths,
+    clang_args=None,
+    check_only=False,
+    verbose=False,
+    show_ast=False,
+    output=None,
+):
     """
     Parses multiple C++ source files and returns a dictionary of their results.
 
@@ -208,7 +295,7 @@ def parse_multiple_cpp_files(filepaths, clang_args=None, check_only=False, verbo
                 check_only=check_only,
                 verbose=verbose,
                 show_ast=show_ast,
-                output=output
+                output=output,
             )
         except Exception as e:
             logger.error(f"Error parsing file {path}: {str(e)}")
@@ -216,7 +303,7 @@ def parse_multiple_cpp_files(filepaths, clang_args=None, check_only=False, verbo
                 "success": False,
                 "tu": None,
                 "diagnostics": [f"Exception: {type(e).__name__}: {e}"],
-                "filepath": path
+                "filepath": path,
             }
 
         results[path] = result
@@ -232,6 +319,7 @@ def parse_multiple_cpp_files(filepaths, clang_args=None, check_only=False, verbo
         output.write(summary + "\n")
 
     return results
+
 
 def print_ast(cursor, indent=0, max_depth=None, filter_kinds=None, output=None):
     """
@@ -261,12 +349,19 @@ def print_ast(cursor, indent=0, max_depth=None, filter_kinds=None, output=None):
         node_str = f"[{cursor.kind.name}] {cursor.spelling or '<anonymous>'}{loc_str}"
         line = "  " * indent + node_str
         if output:
-            output.write(line + '\n')
+            output.write(line + "\n")
         else:
             print(line)
 
     for child in cursor.get_children():
-        print_ast(child, indent + 1, max_depth=max_depth, filter_kinds=filter_kinds, output=output)
+        print_ast(
+            child,
+            indent + 1,
+            max_depth=max_depth,
+            filter_kinds=filter_kinds,
+            output=output,
+        )
+
 
 def get_source_segment(node, file_cache=None):
     """
@@ -314,11 +409,11 @@ def get_source_segment(node, file_cache=None):
         lines = file_cache[file_path]
 
         # Extract lines spanning from start to end
-        snippet_lines = lines[start.line - 1:end.line]
+        snippet_lines = lines[start.line - 1 : end.line]
 
         # Trim the first and last lines according to column bounds
-        snippet_lines[0] = snippet_lines[0][start.column - 1:]  # Trim start line
-        snippet_lines[-1] = snippet_lines[-1][:end.column - 1]  # Trim end line
+        snippet_lines[0] = snippet_lines[0][start.column - 1 :]  # Trim start line
+        snippet_lines[-1] = snippet_lines[-1][: end.column - 1]  # Trim end line
 
         # Return the combined trimmed lines
         return "".join(snippet_lines).strip()
