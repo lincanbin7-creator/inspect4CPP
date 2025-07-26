@@ -1,8 +1,34 @@
 """
 project_info_extractor.py
+================================================================================
 
-Extract high-level project information from a local directory or GitHub repository,
-including README content, license details, and GitHub star count (if applicable).
+This module provides utility functions to extract high-level metadata from a
+C++ (or general software) project directory or a GitHub repository. It supports
+both local filesystem paths and remote GitHub URLs.
+
+Features
+--------
+- Detects and reads README files in common formats (Markdown, reStructuredText, plain text)
+- Identifies license files and heuristically classifies license types (MIT, Apache-2.0, GPL)
+- Optionally fetches README and LICENSE remotely from GitHub repositories
+- Queries GitHub API for repository star count
+
+Supported Inputs
+----------------
+- Local project root path (e.g., `/home/user/myproject`)
+- GitHub repository URL (e.g., `https://github.com/user/repo`)
+
+Returned Metadata Format
+------------------------
+Returns a dictionary:
+    {
+        "readme": str,              # Contents of README file (or empty string)
+        "license": {                # License info
+            "type": str,            # License type (e.g., MIT, GPL, Apache-2.0, Unknown)
+            "text": str             # Full license text (or empty string)
+        },
+        "stars": int                # GitHub star count (-1 if unavailable)
+    }
 """
 
 import os
@@ -122,7 +148,9 @@ def extract_remote_readme_license(github_url: str) -> tuple[str, dict]:
 
     # Try to fetch README from common branches
     for branch in ["main", "master"]:
-        readme_url = f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/README.md"
+        readme_url = (
+            f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/README.md"
+        )
         try:
             r = requests.get(readme_url)
             if r.status_code == 200:
@@ -133,7 +161,9 @@ def extract_remote_readme_license(github_url: str) -> tuple[str, dict]:
 
     # Try to fetch LICENSE from common branches
     for branch in ["main", "master"]:
-        license_url = f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/LICENSE"
+        license_url = (
+            f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/LICENSE"
+        )
         try:
             r = requests.get(license_url)
             if r.status_code == 200:
@@ -173,14 +203,10 @@ def extract_project_info(path_or_url: str) -> dict:
     if path_or_url.startswith("http"):
         readme, license_obj = extract_remote_readme_license(path_or_url)
         stars = extract_github_stars(path_or_url)
-        return {
-            "readme": readme,
-            "license": license_obj,
-            "stars": stars
-        }
+        return {"readme": readme, "license": license_obj, "stars": stars}
     else:
         return {
             "readme": extract_readme(path_or_url),
             "license": extract_license(path_or_url),
-            "stars": -1
+            "stars": -1,
         }
