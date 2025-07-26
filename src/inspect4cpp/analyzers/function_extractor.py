@@ -1,3 +1,49 @@
+"""
+function_extractor.py
+==========================================================================
+
+This module statically analyses C/C++ source files using libclang to extract detailed
+function-level metadata. It traverses the Clang AST to gather semantic and structural
+information about both free functions and class/struct member functions.
+
+Features
+--------
+- Supports free functions, class methods, constructors, and destructors
+- Captures:
+    - Function/method names and full qualified names
+    - Parameter names and types
+    - Return type annotations
+    - Access specifiers (public/protected/private)
+    - Static and virtual qualifiers
+    - Line number range and source code text
+    - Function calls, return statements, and call-result variable assignments
+    - Nested functions (e.g. lambdas or inline definitions)
+    - Raw documentation comments (`///` or `/** */`)
+
+- Respects class/struct nesting for namespacing
+- Provides fallback for source location if unavailable
+
+Returned Structure
+------------------
+Each extracted function is returned in a dictionary of the form:
+    {
+        "FunctionName" or "ClassName::Method": {
+            "args": [str],
+            "annotated_arg_types": {name: type},
+            "annotated_return_type": str,
+            "calls": [str],              # Called function names
+            "returns": [str],            # Return expression strings
+            "store_vars_calls": {var: func},  # Variables storing function call results
+            "source": str,              # Extracted code string (tokens)
+            "access": "AccessSpecifier.PUBLIC",  # Optional
+            "is_method": bool,
+            "is_static": bool,
+            "is_virtual": bool,
+            ...
+        }
+    }
+"""
+
 from clang.cindex import Cursor, CursorKind, AccessSpecifier, Index
 from typing import Dict, Any, List, Optional, Tuple
 import logging
