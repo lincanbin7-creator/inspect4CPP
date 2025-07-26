@@ -1,12 +1,29 @@
 """
 dependencies_extractor.py
+================================================================
 
-This module provides functionality to analyze C/C++ projects by:
-- Parsing source files for `#include` directives
-- Classifying includes as system or local
-- Extracting CMake dependencies from `CMakeLists.txt`
+This module statically analyses a C++ project to extract information about its 
+header and build-time dependencies. It parses `#include` directives from source files 
+and scans `CMakeLists.txt` files to discover linked libraries and external packages.
 
-The goal is to extract structured metadata about a project's header and build dependencies.
+Features
+--------
+- Extracts all `#include` directives from C/C++ source and header files
+- Classifies includes as:
+    - External/system headers (e.g. `<iostream>`)
+    - Internal/project headers (e.g. `"utils/logger.h"`)
+- Parses CMake configuration to identify:
+    - Packages used via `find_package(...)`
+    - Linked libraries from `target_link_libraries(...)`
+
+Returned Data Structure
+-----------------------
+The main function `extract_repo_dependencies(project_path)` returns a dictionary:
+    {
+        "external_includes": [str],  # System headers
+        "internal_includes": [str],  # Local headers from the project
+        "cmake_dependencies": [str]  # CMake package/library dependencies
+    }
 """
 
 import os
