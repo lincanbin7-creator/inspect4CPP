@@ -94,7 +94,9 @@ def render_call_graph_module():
     uploaded_file = st.file_uploader(
         "Upload a .cpp file or a .zip archive", type=["cpp", "zip"]
     )
-    clang_args_input = st.text_input("Clang compilation flags (e.g. -std=c++17 -Iinclude)")
+    clang_args_input = st.text_input(
+        "Clang compilation flags (e.g. -std=c++17 -Iinclude)"
+    )
     show_json = st.checkbox("Show JSON result", value=False)
     show_html = st.checkbox("Show HTML report", value=False)
 

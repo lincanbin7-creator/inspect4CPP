@@ -111,7 +111,7 @@ def render_main_detector_module():
 
             try:
                 # Perform main function detection
-                results = detect_main_functions(project_dir, clang_args=clang_args)
+                results = detect_main_functions(project_dir)
 
                 if not results:
                     st.warning("No `main()` functions detected.")
