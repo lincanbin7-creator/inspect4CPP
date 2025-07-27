@@ -12,12 +12,18 @@ Possible types:
 
 Classification is based on project structure, files (e.g., CMakeLists, setup.py), and source characteristics.
 
+Output can be printed to the console or saved as JSON and/or HTML.
+
 Usage Examples:
   # Print classification result to console
   python -m inspect4cpp.cli.software_type_detector_cli /my/project --pretty
 
-  # Save classification to JSON and HTML
-  python -m inspect4cpp.cli.software_type_detector_cli /my/project -o outputs/type.json --output-html outputs/type.html
+  # Save JSON and HTML to default 'outputs/' directory
+  python -m inspect4cpp.cli.software_type_detector_cli /my/project --output-json --output-html
+
+  # Save to custom folder 'reports'
+  python -m inspect4cpp.cli.software_type_detector_cli /my/project \
+      --output-json --output-html --out-dir reports
 """
 
 import os
@@ -35,54 +41,68 @@ from inspect4cpp.utils.html_utils import json_output_to_html
     "path", type=click.Path(exists=True, file_okay=False, dir_okay=True), metavar="PATH"
 )
 @click.option(
-    "-o",
     "--output-json",
-    type=click.Path(),
-    metavar="JSON_FILE",
-    help="Write classification result to JSON file.",
+    is_flag=True,
+    help="Save classification result to the output directory in JSON format.",
 )
 @click.option(
     "--output-html",
-    type=click.Path(),
-    metavar="HTML_FILE",
-    help="Write classification result to HTML report.",
+    is_flag=True,
+    help="Save classification result to the output directory in HTML format.",
 )
 @click.option(
-    "--pretty", is_flag=True, help="Pretty-print JSON output to console or file."
+    "--pretty",
+    is_flag=True,
+    default=False,
+    help="Pretty-print JSON output to stdout or file with indentation.",
 )
-def cli(path, output_json, output_html, pretty):
+@click.option(
+    "--out-dir",
+    type=click.Path(),
+    default="outputs",
+    show_default=True,
+    help="Directory to write JSON/HTML outputs when file flags are used.",
+)
+def cli(path, output_json, output_html, pretty, out_dir):
     """
-    Classify the software type of the given project directory.
+    Main entry point for software_type_detector CLI.
 
-    Options:
-        -o, --output-json   Path to write classification result in JSON
-        --output-html       Path to write result in HTML format
-        --pretty            Pretty-print output
-
-    If no output is specified, result will be printed to stdout.
+    - Analyzes the given project directory.
+    - Classifies it as library, application, package, script, or unknown.
+    - Outputs result in JSON and/or HTML, or prints to console.
     """
     click.echo(f"[INFO] Classifying repository: {path}")
+
+    # 1) Classify repository
     try:
         repo_type = classify_repo_type(path)
         result = {"type": repo_type}
     except Exception as e:
         click.secho(f"[ERROR] Failed to classify repository: {e}", fg="red")
-        return
+        raise click.Abort()
 
-    # Output JSON
+    # 2) Prepare output directory if writing files
+    if output_json or output_html:
+        os.makedirs(out_dir, exist_ok=True)
+
+    # 3) JSON report handling
     if output_json:
-        os.makedirs(os.path.dirname(output_json) or ".", exist_ok=True)
-        with open(output_json, "w", encoding="utf-8") as f:
-            json.dump(result, f, indent=2 if pretty else None, ensure_ascii=False)
-        click.secho(f"[INFO] JSON written to {output_json}", fg="green")
-    else:
-        click.echo(json.dumps(result, indent=2 if pretty else None, ensure_ascii=False))
+        json_fname = "type.json"
+        json_path = os.path.join(out_dir, json_fname)
+        with open(json_path, "w", encoding="utf-8") as jf:
+            json.dump(result, jf, indent=2 if pretty else None, ensure_ascii=False)
+        click.secho(f"[INFO] JSON written to: {json_path}", fg="green")
 
-    # Output HTML
+    # 4) HTML report handling
     if output_html:
-        os.makedirs(os.path.dirname(output_html) or ".", exist_ok=True)
-        json_output_to_html(result, output_path=output_html)
-        click.secho(f"[INFO] HTML written to {output_html}", fg="green")
+        html_fname = "type.html"
+        html_path = os.path.join(out_dir, html_fname)
+        json_output_to_html(result, output_path=html_path)
+        click.secho(f"[INFO] HTML written to: {html_path}", fg="green")
+
+    # 5) Console output: print JSON when no file outputs or when --pretty
+    if pretty or (not output_json and not output_html):
+        click.echo(json.dumps(result, indent=2 if pretty else None, ensure_ascii=False))
 
 
 if __name__ == "__main__":
