@@ -7,28 +7,39 @@ Features:
 - Parse a single C++ source file or all C++ files in a directory.
 - Accept custom Clang compilation arguments (e.g., -std=c++17, -Iinclude).
 - Support a check-only mode that validates parse success silently.
-- Print verbose Clang diagnostics (errors and warnings).
-- Render the AST node hierarchy in the terminal or save to a text file.
+- Print verbose Clang diagnostics (warnings and errors).
+- Render the AST node hierarchy in the terminal by default.
 - Filter displayed AST nodes by specific kinds (function, class, struct, etc.).
-- Output parsing results in structured, pretty-printed JSON.
-- Automatically saves AST to `outputs/<filename>_ast.txt` when --show-ast is used.
+- Optionally save AST to text files with --save-ast (default directory: outputs/ or user-specified).
 
 Usage Examples:
-  # Parse a file and print diagnostics
-  python -m inspect4cpp.cli.ast_parser_cli tests/example.cpp --verbose
+  # Parse a single file (PATH argument)
+  python -m inspect4cpp.cli.ast_parser_cli example.cpp
 
-  # Parse all C++ files in a directory with -std=c++17 and save JSON results
-  python -m inspect4cpp.cli.ast_parser_cli tests/ -a -std=c++17 -o results.json
+  # Add custom Clang compiler flags (--clang-arg)
+  python -m inspect4cpp.cli.ast_parser_cli src/ --clang-arg=-std=c++17 --clang-arg=-Iinclude
 
-  # Show only function and class nodes from the AST
-  python -m inspect4cpp.cli.ast_parser_cli tests/ --show-ast --filter-kind=function,class
+  # Only check parsing without showing AST (--check-only)
+  python -m inspect4cpp.cli.ast_parser_cli example.cpp --check-only
 
-  # Run in check-only mode (no output printed)
-  python -m inspect4cpp.cli.ast_parser_cli tests/example.cpp --check-only
+  # Show diagnostics in detail (--verbose)
+  python -m inspect4cpp.cli.ast_parser_cli example.cpp --verbose
+
+  # Filter AST nodes by kind (--filter-kind)
+  python -m inspect4cpp.cli.ast_parser_cli example.cpp --filter-kind=function,class
+
+  # Save AST to files (--save-ast)
+  python -m inspect4cpp.cli.ast_parser_cli src/ --save-ast
+
+  # Specify AST output directory (--ast-dir)
+  python -m inspect4cpp.cli.ast_parser_cli src/ --save-ast --ast-dir=my_asts
+
+  # Limit AST printing depth (--max-depth)
+  python -m inspect4cpp.cli.ast_parser_cli example.cpp --max-depth=3
+
 """
 
 import os
-import json
 import click
 from clang.cindex import CursorKind
 
@@ -53,12 +64,6 @@ def parse_filter_kinds(kind_str):
     """
     Parse a comma-separated string of kind names (e.g. "function,class")
     into a set of CursorKind enums.
-
-    Args:
-        kind_str (str): Comma-separated kind names (case-insensitive)
-
-    Returns:
-        set[CursorKind] or None: Set of valid kinds or None if input is empty
     """
     if not kind_str:
         return None
@@ -69,9 +74,8 @@ def parse_filter_kinds(kind_str):
 @click.command(
     name="ast_parser",
     help=(
-        "Parse C++ source files and optionally display diagnostics or AST. "
-        "Outputs JSON with keys: success, diagnostics, filepath. "
-        "Use --filter-kind=function,class to restrict AST output types."
+        "Parse C++ source files, display diagnostics, and render AST in terminal. "
+        "Use --save-ast to write AST to files."
     ),
 )
 @click.argument(
@@ -93,36 +97,38 @@ def parse_filter_kinds(kind_str):
     "--verbose", is_flag=True, help="Show parsing diagnostics (warnings and errors)."
 )
 @click.option(
-    "--show-ast",
-    is_flag=True,
-    help="Print AST node hierarchy to terminal and save to outputs/<file>_ast.txt.",
-)
-@click.option(
-    "-o",
-    "--output",
-    type=click.Path(),
-    metavar="FILE",
-    help="Write JSON results to FILE. If omitted, prints to stdout.",
-)
-@click.option(
-    "--max-depth",
-    type=int,
-    default=None,
-    help="Maximum recursion depth when printing AST (for --show-ast).",
-)
-@click.option(
     "--filter-kind",
     type=str,
     metavar="KINDS",
     help="Comma-separated AST node kinds to display (e.g., function,class,struct).",
 )
-def cli(path, clang_arg, check_only, verbose, show_ast, output, max_depth, filter_kind):
+@click.option(
+    "--save-ast",
+    is_flag=True,
+    help="Save ASTs to text files under --ast-dir (default: outputs/).",
+)
+@click.option(
+    "--ast-dir",
+    type=click.Path(),
+    default="outputs",
+    show_default=True,
+    help="Directory to save AST files when --save-ast is used.",
+)
+@click.option(
+    "--max-depth",
+    type=int,
+    default=None,
+    help="Maximum recursion depth when printing AST.",
+)
+def cli(
+    path, clang_arg, check_only, verbose, filter_kind, save_ast, ast_dir, max_depth
+):
     """
     CLI entry point.
 
     PATH is either a C++ source file or a directory containing C++ files.
     """
-    # Collect file(s) to be parsed
+    # Collect file(s)
     if os.path.isdir(path):
         try:
             filepaths = collect_cpp_files(path)
@@ -133,65 +139,50 @@ def cli(path, clang_arg, check_only, verbose, show_ast, output, max_depth, filte
         filepaths = [path]
 
     clang_args = list(clang_arg) if clang_arg else None
-    filter_kinds = parse_filter_kinds(filter_kind)
+    kinds = parse_filter_kinds(filter_kind)
 
-    def simplify_result(res):
-        """Extracts essential fields from parse result for JSON output."""
-        return {
-            "success": res.get("success", False),
-            "diagnostics": res.get("diagnostics", []),
-            "filepath": res.get("filepath", ""),
-        }
+    # Ensure AST save directory exists if requested
+    if save_ast:
+        os.makedirs(ast_dir, exist_ok=True)
 
-    # Process a single file
-    if len(filepaths) == 1:
-        click.echo(f"Parsing: {filepaths[0]}")
+    def process_file(fp):
         res = parse_cpp_file(
-            filepath=filepaths[0],
+            filepath=fp,
             clang_args=clang_args,
             check_only=check_only,
             verbose=verbose,
             show_ast=False,
         )
+        tu = res.get("tu")
+        # If not saving AST, print to terminal
+        if not save_ast:
+            click.echo(f"Parsing: {fp}")
+            # Print diagnostics only in verbose mode
+            if verbose:
+                for diag in res.get("diagnostics", []):
+                    click.echo(f"[DIAG] {diag}")
+            # Always print AST unless in check-only
+            if not check_only and tu:
+                click.echo("--- AST ---")
+                print_ast(tu.cursor, max_depth=max_depth, filter_kinds=kinds)
+                click.echo("--- End AST ---")
+        # Save AST if requested (no terminal output) (no terminal output)
+        if save_ast and tu:
+            os.makedirs(ast_dir, exist_ok=True)
+            base = os.path.splitext(os.path.basename(fp))[0]
+            out_path = os.path.join(ast_dir, f"{base}_ast.txt")
+            with open(out_path, "w", encoding="utf-8") as f:
+                print_ast(tu.cursor, max_depth=max_depth, filter_kinds=kinds, output=f)
+            click.secho(f"[INFO] AST written to {out_path}", fg="green")
+        return res
 
-        # Optionally render and save AST
-        if show_ast and res.get("tu"):
-            basename = os.path.splitext(os.path.basename(filepaths[0]))[0]
-            ast_output_path = os.path.join("outputs", f"{basename}_ast.txt")
-            os.makedirs("outputs", exist_ok=True)
-            with open(ast_output_path, "w", encoding="utf-8") as f:
-                print_ast(
-                    res["tu"].cursor,
-                    max_depth=max_depth,
-                    filter_kinds=filter_kinds,
-                    output=f,
-                )
-            click.secho(f"[INFO] AST written to {ast_output_path}", fg="green")
-
-        results = simplify_result(res)
-
-    # Batch parse multiple files
+    # Single or multi-file processing
+    if len(filepaths) == 1:
+        process_file(filepaths[0])
     else:
         click.echo(f"Parsing {len(filepaths)} files in '{path}'...")
-        batch = parse_multiple_cpp_files(
-            filepaths=filepaths,
-            clang_args=clang_args,
-            check_only=check_only,
-            verbose=verbose,
-            show_ast=False,
-        )
-        results = {fp: simplify_result(r) for fp, r in batch.items()}
-
-    # Emit results (to file or stdout)
-    json_output = json.dumps(results, indent=2, ensure_ascii=False)
-
-    if output:
-        os.makedirs(os.path.dirname(output) or ".", exist_ok=True)
-        with open(output, "w", encoding="utf-8") as f:
-            f.write(json_output)
-        click.secho(f"[INFO] JSON written to {output}", fg="green")
-    else:
-        click.echo(json_output)
+        for fp in filepaths:
+            process_file(fp)
 
 
 if __name__ == "__main__":
