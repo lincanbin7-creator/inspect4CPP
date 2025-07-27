@@ -1,3 +1,29 @@
+"""
+doxygen_parser_cli.py
+
+Command-line interface for extracting structured documentation from Doxygen-generated XML output.
+
+This tool parses Doxygen XML (typically found under 'build/xml') to extract:
+- Function documentation (brief, detailed, parameters, return)
+- Class and member documentation
+- File/module-level comments if present
+
+Supports exporting to JSON and HTML formats for further analysis or presentation.
+
+Usage Examples:
+  # Print structured documentation to console
+  python -m inspect4cpp.cli.doxygen_parser_cli build/xml --pretty
+
+  # Export to JSON file
+  python -m inspect4cpp.cli.doxygen_parser_cli build/xml --output-json docs.json
+
+  # Export to HTML file
+  python -m inspect4cpp.cli.doxygen_parser_cli build/xml --output-html docs.html
+
+  # Export to both
+  python -m inspect4cpp.cli.doxygen_parser_cli build/xml --output-json docs.json --output-html docs.html --pretty
+"""
+
 import os
 import json
 import click
@@ -28,20 +54,22 @@ from inspect4cpp.utils.html_utils import json_output_to_html
 )
 def cli(xml_dir, output_json, output_html, pretty):
     """
-    Parse Doxygen XML output directory to extract structured documentation for classes and functions.
+    Parse a Doxygen XML output directory and extract structured documentation.
 
-    Examples:
-
-      python -m inspect4cpp.cli.doxygen_parser_cli build/xml --output-json docs.json
-
-      python -m inspect4cpp.cli.doxygen_parser_cli build/xml --output-html docs.html
-
-      python -m inspect4cpp.cli.doxygen_parser_cli build/xml --output-json docs.json --output-html docs.html --pretty
+    Options:
+        --output-json   Save extracted data to a JSON file
+        --output-html   Save extracted data to an HTML file
+        --pretty        Format JSON with indentation (for readability)
     """
     click.echo(f"[INFO] Parsing Doxygen XML from: {xml_dir}")
-    result = parse_doxygen_xml(xml_dir)
+    
+    try:
+        result = parse_doxygen_xml(xml_dir)
+    except Exception as e:
+        click.secho(f"[ERROR] Failed to parse Doxygen XML: {e}", fg="red")
+        return
 
-    # Save to JSON
+    # Output to JSON
     if output_json:
         os.makedirs(os.path.dirname(output_json) or ".", exist_ok=True)
         with open(output_json, "w", encoding="utf-8") as f:
@@ -50,8 +78,9 @@ def cli(xml_dir, output_json, output_html, pretty):
     else:
         click.echo(json.dumps(result, indent=2 if pretty else None, ensure_ascii=False))
 
-    # Save to HTML
+    # Output to HTML
     if output_html:
+        os.makedirs(os.path.dirname(output_html) or ".", exist_ok=True)
         json_output_to_html(result, output_path=output_html)
         click.secho(f"[INFO] HTML report written to: {output_html}", fg="green")
 
