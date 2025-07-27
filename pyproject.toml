@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "inspect4cpp"
+version = "1.0.0"
+description = "A static analysis toolkit for C++ projects (CLI + Web)."
+authors = [
+  { name = "Canbin Lin", email = "s2666548@ed.ac.uk" }
+]
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.8"
+keywords = ["cpp", "ast", "cli", "static-analysis", "inspect"]
+dependencies = [
+  "click>=8.1",
+  "clang>=14.0",                 # Ensure libclang is installed in system too
+  "jinja2>=3.1",                 # For HTML rendering
+  "fastapi>=0.95",               # Optional: for web backend
+  "uvicorn[standard]>=0.22",     # Optional: dev server
+]
+
+[project.urls]
+Homepage = "https://git.ecdf.ed.ac.uk/msc-24-25/s2666548"
+
+[project.scripts]
+inspect4cpp = "inspect4cpp.cli.cli:cli"
+ast = "inspect4cpp.cli.ast_parser_cli:cli"
+metadata = "inspect4cpp.cli.metadata_extractor_cli:cli"
+class = "inspect4cpp.cli.class_extractor_cli:cli"
+function = "inspect4cpp.cli.function_extractor_cli:cli"
+main = "inspect4cpp.cli.main_detector_cli:cli"
+body = "inspect4cpp.cli.body_detector_cli:cli"
+call-graph = "inspect4cpp.cli.call_graph_extractor_cli:cli"
+inline-comment = "inspect4cpp.cli.inline_comment_extractor_cli:cli"
+project-info = "inspect4cpp.cli.project_info_extractor_cli:cli"
+build = "inspect4cpp.cli.build_parser_cli:cli"
+dependencies = "inspect4cpp.cli.dependencies_extractor_cli:cli"
+structure-tree = "inspect4cpp.cli.structure_tree_cli:cli"
+test = "inspect4cpp.cli.test_detector_cli:cli"
+software-type = "inspect4cpp.cli.software_type_detector_cli:cli"
+doxygen = "inspect4cpp.cli.doxygen_parser_cli:cli"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
