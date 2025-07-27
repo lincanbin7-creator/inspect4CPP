@@ -1,94 +1,150 @@
 """
 test_detector_cli.py
 
-Command-line interface to detect C/C++ test files in a given path.
+Command-line interface to detect C/C++ test files in a project directory or single file.
 
-Detection is based on:
-- Filename patterns (e.g. test_*.cpp, *_test.cpp)
-- Directory names (e.g. "tests", "test")
-- Optional content inspection (looking for known testing frameworks)
+This tool analyzes source files to identify test-related files and their frameworks,
+leveraging inspect4cpp.analyzers.test_detector.detect_tests_in_project.
 
-Supported output formats: JSON and HTML.
+Output can be printed to the console, or saved as JSON and/or HTML.
 
 Usage Examples:
-  # Detect tests and print to console
+  # Pretty-print detection results to console
   python -m inspect4cpp.cli.test_detector_cli ./src --pretty
 
-  # Save results to JSON
-  python -m inspect4cpp.cli.test_detector_cli ./ --output-json tests.json
+  # Save JSON and HTML to default 'outputs/' directory
+  python -m inspect4cpp.cli.test_detector_cli ./src --output-json --output-html
 
-  # Save results to HTML
-  python -m inspect4cpp.cli.test_detector_cli ./tests --output-html tests.html
-
-  # Disable content-based detection (name/dir only)
-  python -m inspect4cpp.cli.test_detector_cli ./ --no-content-check --pretty
+  # Analyze a single file and save to custom folder
+  python -m inspect4cpp.cli.test_detector_cli ./tests/foo_test.cpp \
+      --output-json --output-html --out-dir reports
 """
 
 import os
 import json
 import click
 
-from inspect4cpp.analyzers.test_detector import detect_test_files
+from inspect4cpp.analyzers.test_detector import detect_tests_in_project
 from inspect4cpp.utils.html_utils import json_output_to_html
 
 
-@click.command(
-    help="Detect C/C++ test files using naming conventions and optional content analysis."
-)
+@click.command(help="Detect C/C++ test files and infer test frameworks.")
 @click.argument("path", type=click.Path(exists=True, readable=True), metavar="PATH")
 @click.option(
-    "--no-content-check",
-    is_flag=True,
-    help="Skip content-based verification; use only naming and directory conventions.",
-)
-@click.option(
-    "--output-json",
-    type=click.Path(writable=True),
-    metavar="JSON_FILE",
-    help="Write detected test file list to JSON_FILE.",
+    "--output-json", is_flag=True, help="Save JSON report to the output directory."
 )
 @click.option(
     "--output-html",
-    type=click.Path(writable=True),
-    metavar="HTML_FILE",
-    help="Write detected test file list as HTML report to HTML_FILE.",
+    is_flag=True,
+    help="Save HTML report (generated from JSON) to the output directory.",
 )
 @click.option(
-    "--pretty", is_flag=True, help="Pretty-print JSON output to console or file."
+    "--pretty",
+    is_flag=True,
+    default=False,
+    help="Pretty-print JSON result to stdout or file with indentation.",
 )
-def cli(path, no_content_check, output_json, output_html, pretty):
+@click.option(
+    "--out-dir",
+    type=click.Path(),
+    default="outputs",
+    show_default=True,
+    help="Directory to write JSON/HTML outputs when file flags are used.",
+)
+def cli(path, output_json, output_html, pretty, out_dir):
     """
-    Detect test files in a C/C++ project directory or file.
+    Main entry point for test_detector CLI.
 
-    Options:
-        --no-content-check   Skip file content scan; detect by name/path only
-        --output-json        Save result to JSON file
-        --output-html        Save result to HTML report
-        --pretty             Format JSON output (stdout or file)
-
-    If no output is specified, result is printed to console.
+    - Determines if PATH is a file or directory.
+    - Runs test detection on the project (or parent directory for a file).
+    - Filters to the single file in file-mode.
+    - Outputs results in JSON and/or HTML, or prints to console.
     """
-    content_check = not no_content_check
-
-    click.echo(f"[INFO] Detecting test files in: {path}")
-    test_files = detect_test_files(path, content_check=content_check)
-
-    result = {"test_files": test_files}
-
-    # Output to JSON
-    if output_json:
-        os.makedirs(os.path.dirname(output_json) or ".", exist_ok=True)
-        with open(output_json, "w", encoding="utf-8") as f:
-            json.dump(result, f, indent=2 if pretty else None, ensure_ascii=False)
-        click.secho(f"[INFO] JSON written to: {output_json}", fg="green")
+    # Determine mode
+    is_dir = os.path.isdir(path)
+    if is_dir:
+        project_root = path
+        click.echo(f"[INFO] Directory mode: scanning {project_root}")
     else:
-        click.echo(json.dumps(result, indent=2 if pretty else None, ensure_ascii=False))
+        project_root = os.path.dirname(path) or "."
+        click.echo(
+            f"[INFO] File mode: scanning project dir {project_root} (will filter for {path})"
+        )
 
-    # Output to HTML
+    # 1) Detect tests
+    try:
+        all_results = detect_tests_in_project(project_root)
+    except Exception as e:
+        click.secho(f"[ERROR] Failed to detect tests: {e}", fg="red")
+        raise click.Abort()
+
+    # 2) If file-mode, filter to just that one file
+    if not is_dir:
+        rel = os.path.relpath(path, start=project_root)
+        filtered = {
+            "test_files": [],
+            "framework": None,
+            "detected_macros": [],
+            "files_detail": [],
+            "framework_summary": {},
+        }
+        # filter test_files list
+        if rel in all_results.get("test_files", []):
+            filtered["test_files"] = [rel]
+        # filter files_detail
+        for entry in all_results.get("files_detail", []):
+            if entry.get("path") == rel:
+                filtered["files_detail"].append(entry)
+                # collect macros
+                for m in entry.get("macros", []):
+                    if m not in filtered["detected_macros"]:
+                        filtered["detected_macros"].append(m)
+                # count frameworks
+                for fw in entry.get("frameworks", []):
+                    filtered["framework_summary"][fw] = (
+                        filtered["framework_summary"].get(fw, 0) + 1
+                    )
+        # pick dominant framework
+        if filtered["framework_summary"]:
+            filtered["framework"] = max(
+                filtered["framework_summary"], key=filtered["framework_summary"].get
+            )
+        results = filtered
+    else:
+        results = all_results
+
+    # 3) Prepare output directory
+    if output_json or output_html:
+        os.makedirs(out_dir, exist_ok=True)
+
+    # 4) JSON report handling
+    if output_json:
+        if is_dir:
+            json_fname = "tests.json"
+        else:
+            base = os.path.splitext(os.path.basename(path))[0]
+            json_fname = f"{base}_tests.json"
+        json_path = os.path.join(out_dir, json_fname)
+        with open(json_path, "w", encoding="utf-8") as jf:
+            json.dump(results, jf, indent=2 if pretty else None, ensure_ascii=False)
+        click.secho(f"[INFO] JSON written to: {json_path}", fg="green")
+
+    # 5) HTML report handling
     if output_html:
-        os.makedirs(os.path.dirname(output_html) or ".", exist_ok=True)
-        json_output_to_html(result, output_path=output_html)
-        click.secho(f"[INFO] HTML written to: {output_html}", fg="green")
+        if is_dir:
+            html_fname = "tests.html"
+        else:
+            base = os.path.splitext(os.path.basename(path))[0]
+            html_fname = f"{base}_tests.html"
+        html_path = os.path.join(out_dir, html_fname)
+        json_output_to_html(results, output_path=html_path)
+        click.secho(f"[INFO] HTML written to: {html_path}", fg="green")
+
+    # 6) Console output: print JSON when no file outputs or when --pretty
+    if pretty or (not output_json and not output_html):
+        click.echo(
+            json.dumps(results, indent=2 if pretty else None, ensure_ascii=False)
+        )
 
 
 if __name__ == "__main__":
