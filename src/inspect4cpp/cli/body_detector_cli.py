@@ -3,24 +3,39 @@ body_detector_cli.py
 
 Command-line interface for extracting metadata from C++ function bodies.
 
-This tool analyzes C++ source files in a given path (single file or directory)
-and extracts metadata from top-level function definitions, excluding `main()`.
+This CLI tool leverages LibClang to parse C and C++ source files, identify all
+non-`main()` function definitions, and extract detailed metadata for each.
 
 Features:
-- Extract function name, return type, parameters, location, and body.
-- Export results to JSON and/or HTML report.
-- Optionally pretty-print output to the console.
+- **Source discovery**: Accepts a single file or a directory; recursively finds all
+  C/C++ source files when given a directory.
+- **Function analysis**: Gathers name, return type, argument list, location
+  (line & column), and full body text for each function definition.
+- **Flexible output**:
+  - **Console**: Pretty-print JSON to stdout with `--pretty` or default
+    minimal JSON when no file output requested.
+  - **JSON**: Save structured JSON report to a default or specified directory.
+  - **HTML**: Generate an HTML report from JSON for easy browsing.
 
 Usage Examples:
 
-  # Analyze functions and print results nicely to console
+  # Analyze a directory and pretty-print JSON to console
   python -m inspect4cpp.cli.body_detector_cli src/ --pretty
 
-  # Export results to JSON and HTML
-  python -m inspect4cpp.cli.body_detector_cli project/ --output-json out.json --output-html report.html
+  # Save both JSON and HTML reports to default 'outputs/' directory
+  python -m inspect4cpp.cli.body_detector_cli project/ \
+      --output-json --output-html
 
-  # Analyze a single file
+  # Analyze a single file and pretty-print
   python -m inspect4cpp.cli.body_detector_cli example.cpp --pretty
+
+  # Save outputs to a custom folder 'reports'
+  python -m inspect4cpp.cli.body_detector_cli src/ \
+      --output-json --output-html --out-dir=reports
+
+  # Output file naming conventions:
+  #   Directory mode: <out_dir>/body.json, <out_dir>/body.html
+  #   File mode:      <out_dir>/<basename>_body.json, <out_dir>/<basename>_body.html
 """
 
 import os
@@ -34,56 +49,88 @@ from inspect4cpp.utils.html_utils import json_output_to_html
 @click.argument(
     "path",
     type=click.Path(exists=True, readable=True),
+    metavar="PATH",
 )
 @click.option(
     "--output-json",
-    type=click.Path(writable=True),
-    help="Path to save JSON output.",
+    is_flag=True,
+    help="Save JSON report to default or specified output directory.",
 )
 @click.option(
     "--output-html",
-    type=click.Path(writable=True),
-    help="Path to save HTML output.",
+    is_flag=True,
+    help="Save HTML report (generated from JSON) to the output directory.",
 )
 @click.option(
     "--pretty",
     is_flag=True,
     default=False,
-    help="Pretty-print JSON output to the console.",
+    help="Pretty-print JSON result to stdout with indentation.",
 )
-def cli(path, output_json, output_html, pretty):
+@click.option(
+    "--out-dir",
+    type=click.Path(),
+    default="outputs",
+    show_default=True,
+    help="Folder to write JSON/HTML outputs when file flags are used.",
+)
+def cli(path, output_json, output_html, pretty, out_dir):
     """
-    CLI entry point to analyze non-main C++ functions in PATH.
+    Analyze all non-main C/C++ function definitions in PATH and output metadata.
 
-    PATH can be a C++ source file or a directory containing source files.
-    Metadata extracted includes return type, name, parameters, and body text.
+    PATH may be a single C/C++ source file or a directory containing multiple
+    source files. The tool uses LibClang via `extract_function_body_features`
+    to parse and extract metadata.
 
-    Options:
-        --output-json   Save structured result to JSON
-        --output-html   Export result to an HTML report
-        --pretty        Format JSON nicely in console output
+    Depending on flags, results can be printed to console or saved as JSON/HTML.
     """
-    click.echo(f"[INFO] Analyzing non-main functions in: {path}")
+    # Determine project root and collect function-body metadata
+    if os.path.isdir(path):
+        # Directory mode: parse all source files under 'path'
+        project_root = path
+        metadata = extract_function_body_features(project_root)
+    else:
+        # File mode: parse parent directory, then filter results to this file
+        project_root = os.path.dirname(path) or "."
+        all_meta = extract_function_body_features(project_root)
+        relpath = os.path.relpath(path, start=project_root)
+        # Only include entries for this single file
+        metadata = {relpath: all_meta.get(relpath, [])}
 
-    # Extract metadata from C++ functions
-    result = extract_function_body_features(path)
+    click.echo(
+        f"[INFO] Analyzed {'directory' if os.path.isdir(path) else 'file'}: {path}"
+    )
 
-    # Save JSON result if requested
+    # Prepare output directory if file-based outputs are requested
+    if output_json or output_html:
+        os.makedirs(out_dir, exist_ok=True)
+
+    # JSON report handling
     if output_json:
-        os.makedirs(os.path.dirname(output_json) or ".", exist_ok=True)
-        with open(output_json, "w", encoding="utf-8") as f:
-            json.dump(result, f, indent=2 if pretty else None)
-        click.echo(f"[INFO] JSON written to: {output_json}")
+        # Choose filename: generic 'body' for directory, '<base>_body' for file
+        if os.path.isdir(path):
+            json_path = os.path.join(out_dir, "body.json")
+        else:
+            base = os.path.splitext(os.path.basename(path))[0]
+            json_path = os.path.join(out_dir, f"{base}_body.json")
+        # Write JSON with or without pretty indentation
+        with open(json_path, "w", encoding="utf-8") as jf:
+            json.dump(metadata, jf, indent=2 if pretty else None)
+        click.echo(f"[INFO] JSON written to: {json_path}")
 
-    # Save HTML report if requested
+    # HTML report handling (converts JSON to HTML)
     if output_html:
-        os.makedirs(os.path.dirname(output_html) or ".", exist_ok=True)
-        json_output_to_html(result, output_path=output_html)
-        click.echo(f"[INFO] HTML written to: {output_html}")
+        if os.path.isdir(path):
+            html_path = os.path.join(out_dir, "body.html")
+        else:
+            base = os.path.splitext(os.path.basename(path))[0]
+            html_path = os.path.join(out_dir, f"{base}_body.html")
+        json_output_to_html(metadata, output_path=html_path)
+        click.echo(f"[INFO] HTML written to: {html_path}")
 
-    # Print result to console if --pretty or no file output given
-    if pretty or not output_json:
-        click.echo(json.dumps(result, indent=2 if pretty else None))
+    # Default or pretty console output: dumps JSON to stdout
+    if pretty or (not output_json and not output_html):
+        click.echo(json.dumps(metadata, indent=2 if pretty else None))
 
 
 if __name__ == "__main__":
