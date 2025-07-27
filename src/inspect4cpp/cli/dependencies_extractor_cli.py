@@ -1,26 +1,36 @@
 """
 dependencies_extractor_cli.py
 
-Command-line interface for extracting header and build dependencies from a C++ project.
+Command-line interface for extracting header and build dependencies from C++ projects.
 
-This tool scans the given project directory and collects:
+This tool scans a project directory (or the directory containing a given file) to collect:
 - Header dependencies via `#include` statements (local + system)
 - Build dependencies from CMakeLists.txt (e.g., find_package, target_link_libraries)
 
-Output can be formatted as JSON or rendered to HTML for reporting.
+It supports exporting results in JSON and/or HTML formats, and
+pretty-printing to the console.
 
 Usage Examples:
-  # Print dependencies to terminal (pretty)
+  # Pretty-print dependencies to console
   python -m inspect4cpp.cli.dependencies_extractor_cli ./myproject --pretty
 
-  # Export results to JSON
-  python -m inspect4cpp.cli.dependencies_extractor_cli ./myproject --output-json deps.json
+  # Save JSON and HTML to default 'outputs/'
+  python -m inspect4cpp.cli.dependencies_extractor_cli ./myproject \
+      --output-json --output-html
 
-  # Export results to HTML
-  python -m inspect4cpp.cli.dependencies_extractor_cli ./myproject --output-html deps.html
+  # Passing a single file (e.g. CMakeLists.txt)
+  python -m inspect4cpp.cli.dependencies_extractor_cli ./myproject/CMakeLists.txt --output-json
 
-  # Export both formats
-  python -m inspect4cpp.cli.dependencies_extractor_cli ./myproject --output-json deps.json --output-html deps.html
+  # Save to custom folder 'reports'
+  python -m inspect4cpp.cli.dependencies_extractor_cli ./myproject \
+      --output-json --output-html --out-dir reports
+
+Options:
+  PATH               Path to the CMakeLists.txt file or project directory
+  --output-json      Flag to write JSON report to the output directory
+  --output-html      Flag to write HTML report (from JSON) to the output directory
+  --pretty           Flag to pretty-print JSON on console or file
+  --out-dir DIR      Directory where JSON/HTML outputs will be saved (default 'outputs')
 """
 
 import os
@@ -30,61 +40,89 @@ from inspect4cpp.analyzers.dependencies_extractor import extract_repo_dependenci
 from inspect4cpp.utils.html_utils import json_output_to_html
 
 
-@click.command(help="Extract C++ dependencies from a source directory.")
+@click.command(help="Extract C++ header and build dependencies from a project path.")
 @click.argument(
-    "path",
-    type=click.Path(exists=True, file_okay=False, dir_okay=True),
-    metavar="DIRECTORY",
+    "path", type=click.Path(exists=True, file_okay=True, dir_okay=True), metavar="PATH"
 )
 @click.option(
     "--output-json",
-    type=click.Path(),
-    metavar="JSON_FILE",
-    help="Write extracted dependency data to a JSON file.",
+    is_flag=True,
+    help="Save dependency data to the output directory in JSON format.",
 )
 @click.option(
     "--output-html",
-    type=click.Path(),
-    metavar="HTML_FILE",
-    help="Write extracted dependency data to an HTML report.",
+    is_flag=True,
+    help="Save dependency data to the output directory in HTML format.",
 )
 @click.option(
-    "--pretty", is_flag=True, help="Pretty-print the JSON output (indentation)."
+    "--pretty",
+    is_flag=True,
+    default=False,
+    help="Pretty-print JSON output for readability.",
 )
-def cli(path, output_json, output_html, pretty):
+@click.option(
+    "--out-dir",
+    type=click.Path(),
+    default="outputs",
+    show_default=True,
+    help="Directory to write JSON/HTML outputs when file flags are used.",
+)
+def cli(path, output_json, output_html, pretty, out_dir):
     """
-    Analyze a C++ project directory and extract header-level and CMake dependencies.
+    Main entry point for dependencies extractor CLI.
 
-    Outputs:
-        --output-json   Save to JSON format
-        --output-html   Save to HTML table format
-        --pretty        Pretty-print output in console
-
-    If no output path is given, JSON is printed to stdout.
+    - If PATH is a file, uses its parent directory as the project root.
+    - Extracts header includes and CMake build dependencies.
+    - Outputs combined dependency metadata.
+    - Can save JSON/HTML or print to console.
     """
-    click.echo(f"[INFO] Analyzing dependencies in: {path}")
+    # Determine project directory and mode
+    is_dir = os.path.isdir(path)
+    if is_dir:
+        project_dir = path
+        click.echo(f"[INFO] Directory mode: analyzing {project_dir}")
+    else:
+        project_dir = os.path.dirname(path) or "."
+        click.echo(f"[INFO] File mode: using project directory {project_dir}")
 
+    # 1) Extract dependencies with error handling
     try:
-        result = extract_repo_dependencies(path)
+        result = extract_repo_dependencies(project_dir)
     except Exception as e:
         click.secho(f"[ERROR] Failed to extract dependencies: {e}", fg="red")
-        return
+        raise click.Abort()
 
-    # Save JSON output if specified
+    # 2) Prepare output directory when writing files
+    if output_json or output_html:
+        os.makedirs(out_dir, exist_ok=True)
+
+    # 3) JSON report handling
     if output_json:
-        os.makedirs(os.path.dirname(output_json) or ".", exist_ok=True)
-        with open(output_json, "w", encoding="utf-8") as f:
-            json.dump(result, f, indent=2 if pretty else None, ensure_ascii=False)
-        click.secho(f"[INFO] JSON output saved to: {output_json}", fg="green")
-    else:
-        # Default to printing to console
-        click.echo(json.dumps(result, indent=2 if pretty else None, ensure_ascii=False))
+        # Choose filename based on mode
+        if is_dir:
+            json_fname = "dependencies.json"
+        else:
+            base = os.path.splitext(os.path.basename(path))[0]
+            json_fname = f"{base}_dependencies.json"
+        json_path = os.path.join(out_dir, json_fname)
+        with open(json_path, "w", encoding="utf-8") as jf:
+            json.dump(result, jf, indent=2 if pretty else None, ensure_ascii=False)
+        click.secho(f"[INFO] JSON written to: {json_path}", fg="green")
 
-    # Save HTML output if specified
+    # 4) HTML report handling
     if output_html:
-        os.makedirs(os.path.dirname(output_html) or ".", exist_ok=True)
-        json_output_to_html(result, output_path=output_html)
-        click.secho(f"[INFO] HTML report saved to: {output_html}", fg="green")
+        if is_dir:
+            html_fname = "dependencies.html"
+        else:
+            base = os.path.splitext(os.path.basename(path))[0]
+            html_fname = f"{base}_dependencies.html"
+        html_path = os.path.join(out_dir, html_fname)
+        json_output_to_html(result, output_path=html_path)
+        click.secho(f"[INFO] HTML written to: {html_path}", fg="green")
+
+    # 5) Console output: print JSON when no file flags or when --pretty
+    if pretty or (not output_json and not output_html):
+        click.echo(json.dumps(result, indent=2 if pretty else None, ensure_ascii=False))
 
 
 if __name__ == "__main__":
