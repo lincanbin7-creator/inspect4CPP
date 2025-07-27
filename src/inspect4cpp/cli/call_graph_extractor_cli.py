@@ -1,91 +1,151 @@
-"""
+'''
 call_graph_extractor_cli.py
 
-Command-line interface for extracting a function call graph from a single C++ source file.
+Command-line interface for extracting function call graphs from C++ source files.
 
-This tool parses the input file using libclang and recursively visits all functions
-to map caller-callee relationships (i.e., which functions call which others).
+This tool parses one or more input files using libclang and visits all functions
+to map caller-callee relationships (i.e., which functions invoke which others).
 
-Output can be printed to the console, or saved as JSON or HTML.
+It supports:
+- File mode: analyze a single C++ source file.
+- Directory mode: recursively find and analyze all C/C++ implementation files under a directory.
 
-Example Usage:
-  # Print call graph to console with pretty formatting
+Output can be printed to the console, or saved as JSON and/or HTML collections.
+
+Usage Examples:
+  # Pretty-print graph for a single file
   python -m inspect4cpp.cli.call_graph_extractor_cli file.cpp --pretty
 
-  # Export graph to both JSON and HTML formats
-  python -m inspect4cpp.cli.call_graph_extractor_cli file.cpp --output-json graph.json --output-html graph.html
-"""
+  # Analyze a directory and save JSON/HTML to default 'outputs/'
+  python -m inspect4cpp.cli.call_graph_extractor_cli src/ --output-json --output-html
+
+  # Analyze directory and print JSON to console
+  python -m inspect4cpp.cli.call_graph_extractor_cli src/ --pretty
+
+  # Save to custom folder 'reports'
+  python -m inspect4cpp.cli.call_graph_extractor_cli src/ \
+      --output-json --output-html --out-dir reports
+
+Options:
+  PATH               Path to a C++ source file or directory of sources
+  -a, --clang-arg    Additional Clang arguments (e.g. -std=c++17, -Iinclude). Can repeat
+  --output-json      Flag to write JSON report to the output directory
+  --output-html      Flag to write HTML report (generated from JSON) to the output directory
+  --pretty           Flag to pretty-print JSON (console or file) with indentation
+  --out-dir DIR      Directory where JSON/HTML outputs will be saved (default 'outputs')
+'''
 
 import os
 import json
 import click
-from clang.cindex import Index
+from clang.cindex import Index, TranslationUnitLoadError
 from inspect4cpp.analyzers.call_graph_extractor import extract_call_graph
 from inspect4cpp.utils.html_utils import json_output_to_html
 
+# Only parse implementation/source files, not headers
+SOURCE_EXTS = {'.c', '.cc', '.cpp', '.cxx', '.c++'}
 
-@click.command(help="Extract function call graph from a C++ source file.")
+@click.command(help="Extract function call graph from C++ source file(s).")
 @click.argument(
-    "path", type=click.Path(exists=True, dir_okay=False, file_okay=True), metavar="FILE"
+    "path",
+    type=click.Path(exists=True, file_okay=True, dir_okay=True),
+    metavar="PATH"
 )
 @click.option(
-    "-a",
-    "--clang-arg",
+    "-a", "--clang-arg",
     multiple=True,
     metavar="FLAG",
-    help="Additional Clang arguments (e.g. -std=c++17, -Iinclude). Can be repeated.",
+    help="Additional Clang arguments (e.g. -std=c++17, -Iinclude). Can be repeated."
 )
 @click.option(
     "--output-json",
-    type=click.Path(),
-    metavar="JSON_FILE",
-    help="Write call graph to this file in JSON format.",
+    is_flag=True,
+    help="Save JSON report to the output directory."
 )
 @click.option(
     "--output-html",
-    type=click.Path(),
-    metavar="HTML_FILE",
-    help="Write call graph to this file in HTML format.",
+    is_flag=True,
+    help="Save HTML report (generated from JSON) to the output directory."
 )
-@click.option("--pretty", is_flag=True, help="Pretty-print the JSON output.")
-def cli(path, clang_arg, output_json, output_html, pretty):
+@click.option(
+    "--pretty",
+    is_flag=True,
+    default=False,
+    help="Pretty-print JSON result to stdout or file with indentation."
+)
+@click.option(
+    "--out-dir",
+    type=click.Path(),
+    default="outputs",
+    show_default=True,
+    help="Directory to write JSON/HTML outputs when file flags are used."
+)
+def cli(path, clang_arg, output_json, output_html, pretty, out_dir):
     """
-    CLI entry point to extract a function call graph from a single C++ file.
+    Main entry point for call graph extractor CLI.
 
-    Outputs:
-        --output-json   Save graph structure to a JSON file
-        --output-html   Render the graph as an HTML table
-        --pretty        Format JSON output for readability
-
-    If no output is specified, the graph is printed to stdout.
+    - Detects if PATH is a file or directory.
+    - Parses one or more source files with libclang.
+    - Extracts caller-callee relationships.
+    - Outputs combined graph metadata.
     """
+    # Prepare libclang index and arguments
     index = Index.create()
     args = list(clang_arg) if clang_arg else ["-std=c++17"]
-
     if not clang_arg:
         click.echo("[INFO] No Clang flags provided. Defaulting to -std=c++17")
 
-    click.echo(f"[INFO] Parsing file: {path}")
-    tu = index.parse(path, args=args)
-
-    # Extract function call relationships
-    graph = extract_call_graph(tu.cursor)
-
-    # Output to JSON
-    if output_json:
-        os.makedirs(os.path.dirname(output_json) or ".", exist_ok=True)
-        with open(output_json, "w", encoding="utf-8") as f:
-            json.dump(graph, f, indent=2 if pretty else None, ensure_ascii=False)
-        click.secho(f"[INFO] JSON saved to: {output_json}", fg="green")
+    # Collect list of source files
+    files = []
+    if os.path.isdir(path):
+        click.echo(f"[INFO] Directory mode: scanning {path}")
+        for root, _, filenames in os.walk(path):
+            for fname in filenames:
+                ext = os.path.splitext(fname)[1]
+                if ext in SOURCE_EXTS:
+                    files.append(os.path.join(root, fname))
     else:
-        # Print to terminal if not redirected
-        click.echo(json.dumps(graph, indent=2 if pretty else None, ensure_ascii=False))
+        click.echo(f"[INFO] File mode: analyzing {path}")
+        if os.path.splitext(path)[1] in SOURCE_EXTS:
+            files = [path]
+        else:
+            click.secho(f"[WARNING] Skipping non-source file: {path}", fg="yellow")
 
-    # Output to HTML
+    if not files:
+        click.secho("[ERROR] No implementation files found to analyze.", fg="red")
+        raise click.Abort()
+
+    # Extract call graphs per file with error handling
+    aggregated = {}
+    for src in files:
+        click.echo(f"[INFO] Parsing and extracting graph from: {src}")
+        try:
+            tu = index.parse(src, args=args)
+        except TranslationUnitLoadError as e:
+            click.secho(f"[WARNING] Failed to parse {src}: {e}", fg="yellow")
+            continue
+        aggregated[src] = extract_call_graph(tu.cursor)
+
+    # Prepare output directory if needed
+    if output_json or output_html:
+        os.makedirs(out_dir, exist_ok=True)
+
+    # Write JSON
+    if output_json:
+        json_path = os.path.join(out_dir, "call_graph.json")
+        with open(json_path, "w", encoding="utf-8") as jf:
+            json.dump(aggregated, jf, indent=2 if pretty else None, ensure_ascii=False)
+        click.secho(f"[INFO] JSON written to: {json_path}", fg="green")
+
+    # Write HTML
     if output_html:
-        os.makedirs(os.path.dirname(output_html) or ".", exist_ok=True)
-        json_output_to_html(graph, output_path=output_html)
-        click.secho(f"[INFO] HTML saved to: {output_html}", fg="green")
+        html_path = os.path.join(out_dir, "call_graph.html")
+        json_output_to_html(aggregated, output_path=html_path)
+        click.secho(f"[INFO] HTML written to: {html_path}", fg="green")
+
+    # Console output: print JSON when no files or pretty flag
+    if pretty or (not output_json and not output_html):
+        click.echo(json.dumps(aggregated, indent=2 if pretty else None, ensure_ascii=False))
 
 
 if __name__ == "__main__":
