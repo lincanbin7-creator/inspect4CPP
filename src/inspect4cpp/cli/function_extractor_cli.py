@@ -1,3 +1,30 @@
+"""
+function_extractor_cli.py
+
+Command-line interface for extracting function metadata from a single C++ source file.
+
+This tool uses libclang to parse C++ functions and gather metadata such as:
+- Function name, signature, return type
+- Call expressions (if available)
+- Modifiers: static, virtual, inline
+- Class context, access specifier (for methods)
+
+Output formats: JSON (machine-readable) and/or HTML (visual report)
+
+Usage Examples:
+  # Print result to console with pretty formatting
+  python -m inspect4cpp.cli.function_extractor_cli tests/example.cpp --pretty
+
+  # Export to JSON
+  python -m inspect4cpp.cli.function_extractor_cli tests/example.cpp --output-json out/functions.json
+
+  # Export to HTML
+  python -m inspect4cpp.cli.function_extractor_cli tests/example.cpp --output-html out/functions.html
+
+  # Output to both formats
+  python -m inspect4cpp.cli.function_extractor_cli tests/example.cpp --output-json out/f.json --output-html out/f.html
+"""
+
 import os
 import json
 import click
@@ -16,7 +43,7 @@ from inspect4cpp.utils.html_utils import json_output_to_html
     "-a", "--clang-arg",
     multiple=True,
     metavar="FLAG",
-    help="Additional Clang arguments (e.g. -std=c++17, -Iinclude). Can be repeated."
+    help="Additional Clang arguments (e.g. -std=c++17, -Iinclude). Repeatable."
 )
 @click.option(
     "--output-json",
@@ -37,32 +64,26 @@ from inspect4cpp.utils.html_utils import json_output_to_html
 )
 def cli(path, clang_arg, output_json, output_html, pretty):
     """
-    CLI tool to extract structured function metadata from C++ source code.
+    Analyze a C++ source file and extract structured metadata about all functions.
 
-    Supported metadata includes:
-    - Function names, types, and signatures
-    - Return values, call expressions, and source code
-    - Modifiers (static, virtual), class context, access level
+    Options:
+        --clang-arg     Extra Clang arguments to pass to libclang
+        --output-json   Save function info to a JSON file
+        --output-html   Save function info as a visual HTML report
+        --pretty        Format JSON output for readability
 
-    \b
-    Examples:
-      # Print extracted functions to terminal
-      python -m inspect4cpp.cli.function_extractor_cli tests/example.cpp --pretty
-
-      # Save function metadata as JSON
-      python -m inspect4cpp.cli.function_extractor_cli tests/example.cpp --output-json out/functions.json
-
-      # Save function metadata as HTML report
-      python -m inspect4cpp.cli.function_extractor_cli tests/example.cpp --output-html out/functions.html
-
-      # Save both formats
-      python -m inspect4cpp.cli.function_extractor_cli tests/example.cpp --output-json out/f.json --output-html out/f.html
+    If no output file is specified, results are printed to the console.
     """
     index = Index.create()
     args = list(clang_arg) if clang_arg else ["-std=c++17"]
 
+    if not clang_arg:
+        click.echo("[INFO] No Clang arguments provided. Using default: -std=c++17")
+
     click.echo(f"[INFO] Parsing: {path}")
     tu = index.parse(path, args=args)
+
+    # Extract function metadata
     result = extract_functions(tu.cursor, file_path=path)
 
     # Output to JSON
@@ -76,6 +97,7 @@ def cli(path, clang_arg, output_json, output_html, pretty):
 
     # Output to HTML
     if output_html:
+        os.makedirs(os.path.dirname(output_html) or ".", exist_ok=True)
         json_output_to_html(result, output_path=output_html)
         click.secho(f"[INFO] HTML report saved to {output_html}", fg="green")
 
