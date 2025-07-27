@@ -1,5 +1,7 @@
 .DS_Store
 .venv
+.vscode
+src/inspect4cpp.egg-info/
 
 # Test cache
 src/inspect4cpp/__pycache__/
