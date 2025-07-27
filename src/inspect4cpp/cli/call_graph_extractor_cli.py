@@ -1,4 +1,4 @@
-'''
+"""
 call_graph_extractor_cli.py
 
 Command-line interface for extracting function call graphs from C++ source files.
@@ -33,7 +33,7 @@ Options:
   --output-html      Flag to write HTML report (generated from JSON) to the output directory
   --pretty           Flag to pretty-print JSON (console or file) with indentation
   --out-dir DIR      Directory to write JSON/HTML outputs when file flags are used (default 'outputs')
-'''
+"""
 
 import os
 import json
@@ -43,42 +43,40 @@ from inspect4cpp.analyzers.call_graph_extractor import extract_call_graph
 from inspect4cpp.utils.html_utils import json_output_to_html
 
 # Only parse implementation/source files, not headers
-SOURCE_EXTS = {'.c', '.cc', '.cpp', '.cxx', '.c++'}
+SOURCE_EXTS = {".c", ".cc", ".cpp", ".cxx", ".c++"}
+
 
 @click.command(help="Extract function call graph from C++ source file(s).")
 @click.argument(
-    "path",
-    type=click.Path(exists=True, file_okay=True, dir_okay=True),
-    metavar="PATH"
+    "path", type=click.Path(exists=True, file_okay=True, dir_okay=True), metavar="PATH"
 )
 @click.option(
-    "-a", "--clang-arg",
+    "-a",
+    "--clang-arg",
     multiple=True,
     metavar="FLAG",
-    help="Additional Clang arguments (e.g. -std=c++17, -Iinclude). Can be repeated."
+    help="Additional Clang arguments (e.g. -std=c++17, -Iinclude). Can be repeated.",
 )
 @click.option(
-    "--output-json",
-    is_flag=True,
-    help="Save JSON report to the output directory."
+    "--output-json", is_flag=True, help="Save JSON report to the output directory."
 )
 @click.option(
     "--output-html",
     is_flag=True,
-    help="Save HTML report (generated from JSON) to the output directory."
+    help="Save HTML report (generated from JSON) to the output directory.",
 )
 @click.option(
     "--pretty",
     is_flag=True,
     default=False,
-    help="Pretty-print JSON result to stdout or file with indentation."
+    help="Pretty-print JSON result to stdout or file with indentation.",
 )
 @click.option(
     "--out-dir",
     type=click.Path(),
     default="outputs",
     show_default=True,
-    help="Directory to write JSON/HTML outputs when file flags are used."
+    help="Directory to write JSON/HTML outputs when file flags are used.",
 )
 def cli(path, clang_arg, output_json, output_html, pretty, out_dir):
     """
@@ -155,7 +153,10 @@ def cli(path, clang_arg, output_json, output_html, pretty, out_dir):
 
     # Console output: print JSON when no file flags or pretty
     if pretty or (not output_json and not output_html):
-        click.echo(json.dumps(aggregated, indent=2 if pretty else None, ensure_ascii=False))
+        click.echo(
+            json.dumps(aggregated, indent=2 if pretty else None, ensure_ascii=False)
+        )
+
 
 if __name__ == "__main__":
     cli()

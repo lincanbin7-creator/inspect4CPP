@@ -52,6 +52,7 @@ import click
 # Optional versioning support
 try:
     import pkg_resources
+
     __version__ = pkg_resources.get_distribution("inspect4cpp").version
 except Exception:
     __version__ = "0.1.0"
@@ -64,7 +65,9 @@ from inspect4cpp.cli.function_extractor_cli import cli as function_extractor_cli
 from inspect4cpp.cli.main_detector_cli import cli as main_detector_cli
 from inspect4cpp.cli.body_detector_cli import cli as body_detector_cli
 from inspect4cpp.cli.call_graph_extractor_cli import cli as call_graph_extractor_cli
-from inspect4cpp.cli.inline_comment_extractor_cli import cli as inline_comment_extractor_cli
+from inspect4cpp.cli.inline_comment_extractor_cli import (
+    cli as inline_comment_extractor_cli,
+)
 from inspect4cpp.cli.project_info_extractor_cli import cli as project_info_extractor_cli
 from inspect4cpp.cli.build_parser_cli import cli as build_parser_cli
 from inspect4cpp.cli.dependencies_extractor_cli import cli as dependencies_extractor_cli
@@ -113,4 +116,3 @@ cli.add_command(doxygen_parser_cli, name="doxygen")
 
 if __name__ == "__main__":
     cli()
-    

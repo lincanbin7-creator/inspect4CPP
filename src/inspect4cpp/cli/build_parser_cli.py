@@ -36,10 +36,12 @@ from inspect4cpp.analyzers.build_parser import (
 from inspect4cpp.utils.html_utils import json_output_to_html
 
 
-@click.command(help="""
+@click.command(
+    help="""
 Extract build system metadata from a C++ project directory and any subdirectories
 containing CMakeLists.txt or Makefile. Results are aggregated by relative path.
-""")
+"""
+)
 @click.argument(
     "path",
     type=click.Path(exists=True, file_okay=False, dir_okay=True),
@@ -86,13 +88,17 @@ def cli(path, output_json, output_html, pretty, out_dir):
             try:
                 aggregated[rel] = parse_cmake_project(root)
             except Exception as e:
-                click.secho(f"[WARNING] Failed to parse CMake at {root}: {e}", fg="yellow")
+                click.secho(
+                    f"[WARNING] Failed to parse CMake at {root}: {e}", fg="yellow"
+                )
         elif "Makefile" in files:
             click.echo(f"[INFO] Detected Makefile project at: {root}")
             try:
                 aggregated[rel] = parse_makefile_project(root)
             except Exception as e:
-                click.secho(f"[WARNING] Failed to parse Makefile at {root}: {e}", fg="yellow")
+                click.secho(
+                    f"[WARNING] Failed to parse Makefile at {root}: {e}", fg="yellow"
+                )
 
     if not aggregated:
         click.secho(
@@ -120,7 +126,9 @@ def cli(path, output_json, output_html, pretty, out_dir):
 
     # Console output: pretty-print or minimal
     if pretty or (not output_json and not output_html):
-        click.echo(json.dumps(aggregated, indent=2 if pretty else None, ensure_ascii=False))
+        click.echo(
+            json.dumps(aggregated, indent=2 if pretty else None, ensure_ascii=False)
+        )
 
 
 if __name__ == "__main__":
