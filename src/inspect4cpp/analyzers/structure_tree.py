@@ -3,7 +3,7 @@ structure_tree.py
 =======================================================================
 
 This module provides functionality to recursively build a JSON-like representation
-of a project’s directory structure, specifically tailored for C/C++ codebases.
+of a project's directory structure, specifically tailored for C/C++ codebases.
 
 Key Features:
 -------------
