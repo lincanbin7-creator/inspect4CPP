@@ -1,3 +1,28 @@
+"""
+structure_tree_cli.py
+
+Command-line interface for generating a directory tree structure from a C/C++ project directory.
+
+This tool builds a nested tree representation of the file layout, filtered by extension
+and optionally including hidden files/folders.
+
+Supported extensions: .cpp, .c, .h, .hpp, .cc
+
+Output formats:
+- JSON (for automation or further processing)
+- HTML (visual structure view)
+
+Usage Examples:
+  # Print structure tree to console (pretty-printed)
+  python -m inspect4cpp.cli.structure_tree_cli ./project --pretty
+
+  # Save as JSON and HTML
+  python -m inspect4cpp.cli.structure_tree_cli ./project --output-json out/tree.json --output-html out/tree.html
+
+  # Include hidden files
+  python -m inspect4cpp.cli.structure_tree_cli ./project --include-hidden
+"""
+
 import os
 import json
 import click
@@ -5,7 +30,7 @@ import click
 from inspect4cpp.utils.structure_tree import build_directory_tree
 from inspect4cpp.utils.html_utils import json_output_to_html
 
-@click.command(name="structure-tree")
+@click.command(name="structure-tree", help="Generate a directory structure tree from a C/C++ project.")
 @click.argument(
     "path",
     type=click.Path(exists=True, file_okay=False),
@@ -35,14 +60,15 @@ from inspect4cpp.utils.html_utils import json_output_to_html
 )
 def cli(path, output_json, output_html, pretty, include_hidden):
     """
-    Generate and export a C/C++ directory structure tree rooted at DIRECTORY.
+    Generate a C/C++ directory tree rooted at DIRECTORY.
 
-    By default, this tool includes only C/C++ source/header files (.cpp, .c, .h, etc.),
-    and excludes hidden files and folders unless --include-hidden is set.
+    Options:
+        --output-json     Save structure to a JSON file
+        --output-html     Save structure to an HTML report
+        --pretty          Pretty-print JSON (to console or file)
+        --include-hidden  Include hidden files and directories
 
-    Example usage:
-
-        python -m inspect4cpp.cli.structure_tree_cli ./my_project --pretty --output-json out.json
+    If no output path is specified, the tree is printed to the console.
     """
     click.echo(f"[INFO] Scanning directory tree from: {path}")
 
@@ -50,31 +76,32 @@ def cli(path, output_json, output_html, pretty, include_hidden):
         tree = build_directory_tree(
             path=path,
             ignore_hidden=not include_hidden,
-            allowed_exts=(".cpp", ".h", ".hpp", ".c", ".cc")
+            allowed_exts=(".cpp", ".c", ".h", ".hpp", ".cc")
         )
     except Exception as e:
         click.secho(f"[ERROR] Failed to build structure tree: {e}", fg="red")
         raise click.Abort()
 
-    # Write JSON if requested
+    # Write to JSON
     if output_json:
         try:
             os.makedirs(os.path.dirname(output_json) or ".", exist_ok=True)
             with open(output_json, "w", encoding="utf-8") as f:
-                json.dump(tree, f, indent=2 if pretty else None)
-            click.echo(f"[INFO] JSON output saved to: {output_json}")
+                json.dump(tree, f, indent=2 if pretty else None, ensure_ascii=False)
+            click.secho(f"[INFO] JSON output saved to: {output_json}", fg="green")
         except Exception as e:
-            click.secho(f"[ERROR] Could not write JSON file: {e}", fg="red")
+            click.secho(f"[ERROR] Failed to write JSON file: {e}", fg="red")
 
-    # Write HTML if requested
+    # Write to HTML
     if output_html:
         try:
+            os.makedirs(os.path.dirname(output_html) or ".", exist_ok=True)
             json_output_to_html(tree, output_path=output_html)
-            click.echo(f"[INFO] HTML output saved to: {output_html}")
+            click.secho(f"[INFO] HTML output saved to: {output_html}", fg="green")
         except Exception as e:
-            click.secho(f"[ERROR] Could not write HTML file: {e}", fg="red")
+            click.secho(f"[ERROR] Failed to write HTML file: {e}", fg="red")
 
-    # Print to console if requested or no output path
+    # Print to console if needed
     if pretty or (not output_json and not output_html):
         click.echo(json.dumps(tree, indent=2 if pretty else None, ensure_ascii=False))
 
