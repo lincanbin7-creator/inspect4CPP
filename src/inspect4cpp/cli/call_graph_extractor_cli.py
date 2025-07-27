@@ -4,7 +4,7 @@ call_graph_extractor_cli.py
 Command-line interface for extracting function call graphs from C++ source files.
 
 This tool parses one or more input files using libclang and visits all functions
-to map caller-callee relationships (i.e., which functions invoke which others).
+ to map caller-callee relationships (i.e., which functions invoke which others).
 
 It supports:
 - File mode: analyze a single C++ source file.
@@ -32,7 +32,7 @@ Options:
   --output-json      Flag to write JSON report to the output directory
   --output-html      Flag to write HTML report (generated from JSON) to the output directory
   --pretty           Flag to pretty-print JSON (console or file) with indentation
-  --out-dir DIR      Directory where JSON/HTML outputs will be saved (default 'outputs')
+  --out-dir DIR      Directory to write JSON/HTML outputs when file flags are used (default 'outputs')
 '''
 
 import os
@@ -95,14 +95,14 @@ def cli(path, clang_arg, output_json, output_html, pretty, out_dir):
     if not clang_arg:
         click.echo("[INFO] No Clang flags provided. Defaulting to -std=c++17")
 
-    # Collect list of source files
+    # Determine mode and collect source files
+    is_dir = os.path.isdir(path)
     files = []
-    if os.path.isdir(path):
+    if is_dir:
         click.echo(f"[INFO] Directory mode: scanning {path}")
         for root, _, filenames in os.walk(path):
             for fname in filenames:
-                ext = os.path.splitext(fname)[1]
-                if ext in SOURCE_EXTS:
+                if os.path.splitext(fname)[1] in SOURCE_EXTS:
                     files.append(os.path.join(root, fname))
     else:
         click.echo(f"[INFO] File mode: analyzing {path}")
@@ -130,23 +130,32 @@ def cli(path, clang_arg, output_json, output_html, pretty, out_dir):
     if output_json or output_html:
         os.makedirs(out_dir, exist_ok=True)
 
-    # Write JSON
+    # JSON report handling
     if output_json:
-        json_path = os.path.join(out_dir, "call_graph.json")
+        if is_dir:
+            json_filename = "call_graph.json"
+        else:
+            base = os.path.splitext(os.path.basename(path))[0]
+            json_filename = f"{base}_graph.json"
+        json_path = os.path.join(out_dir, json_filename)
         with open(json_path, "w", encoding="utf-8") as jf:
             json.dump(aggregated, jf, indent=2 if pretty else None, ensure_ascii=False)
         click.secho(f"[INFO] JSON written to: {json_path}", fg="green")
 
-    # Write HTML
+    # HTML report handling
     if output_html:
-        html_path = os.path.join(out_dir, "call_graph.html")
+        if is_dir:
+            html_filename = "call_graph.html"
+        else:
+            base = os.path.splitext(os.path.basename(path))[0]
+            html_filename = f"{base}_graph.html"
+        html_path = os.path.join(out_dir, html_filename)
         json_output_to_html(aggregated, output_path=html_path)
         click.secho(f"[INFO] HTML written to: {html_path}", fg="green")
 
-    # Console output: print JSON when no files or pretty flag
+    # Console output: print JSON when no file flags or pretty
     if pretty or (not output_json and not output_html):
         click.echo(json.dumps(aggregated, indent=2 if pretty else None, ensure_ascii=False))
-
 
 if __name__ == "__main__":
     cli()
