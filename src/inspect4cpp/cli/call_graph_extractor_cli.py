@@ -1,3 +1,21 @@
+"""
+call_graph_extractor_cli.py
+
+Command-line interface for extracting a function call graph from a single C++ source file.
+
+This tool parses the input file using libclang and recursively visits all functions
+to map caller-callee relationships (i.e., which functions call which others).
+
+Output can be printed to the console, or saved as JSON or HTML.
+
+Example Usage:
+  # Print call graph to console with pretty formatting
+  python -m inspect4cpp.cli.call_graph_extractor_cli file.cpp --pretty
+
+  # Export graph to both JSON and HTML formats
+  python -m inspect4cpp.cli.call_graph_extractor_cli file.cpp --output-json graph.json --output-html graph.html
+"""
+
 import os
 import json
 import click
@@ -36,36 +54,40 @@ from inspect4cpp.utils.html_utils import json_output_to_html
 )
 def cli(path, clang_arg, output_json, output_html, pretty):
     """
-    CLI tool to extract a call graph from a C++ file.
+    CLI entry point to extract a function call graph from a single C++ file.
 
-    The call graph maps function names to the functions they invoke.
+    Outputs:
+        --output-json   Save graph structure to a JSON file
+        --output-html   Render the graph as an HTML table
+        --pretty        Format JSON output for readability
 
-    Examples:
-    \b
-    # Print to terminal
-    python -m inspect4cpp.cli.call_graph_extractor_cli file.cpp --pretty
-
-    # Export to JSON and HTML
-    python -m inspect4cpp.cli.call_graph_extractor_cli file.cpp --output-json graph.json --output-html graph.html
+    If no output is specified, the graph is printed to stdout.
     """
     index = Index.create()
     args = list(clang_arg) if clang_arg else ["-std=c++17"]
 
+    if not clang_arg:
+        click.echo("[INFO] No Clang flags provided. Defaulting to -std=c++17")
+
     click.echo(f"[INFO] Parsing file: {path}")
     tu = index.parse(path, args=args)
+
+    # Extract function call relationships
     graph = extract_call_graph(tu.cursor)
 
-    # JSON output
+    # Output to JSON
     if output_json:
         os.makedirs(os.path.dirname(output_json) or ".", exist_ok=True)
         with open(output_json, "w", encoding="utf-8") as f:
             json.dump(graph, f, indent=2 if pretty else None, ensure_ascii=False)
         click.secho(f"[INFO] JSON saved to: {output_json}", fg="green")
     else:
+        # Print to terminal if not redirected
         click.echo(json.dumps(graph, indent=2 if pretty else None, ensure_ascii=False))
 
-    # HTML output
+    # Output to HTML
     if output_html:
+        os.makedirs(os.path.dirname(output_html) or ".", exist_ok=True)
         json_output_to_html(graph, output_path=output_html)
         click.secho(f"[INFO] HTML saved to: {output_html}", fg="green")
 
