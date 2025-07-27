@@ -31,12 +31,11 @@ Usage Examples:
   # Save AST to files (--save-ast)
   python -m inspect4cpp.cli.ast_parser_cli src/ --save-ast
 
-  # Specify AST output directory (--ast-dir)
-  python -m inspect4cpp.cli.ast_parser_cli src/ --save-ast --ast-dir=my_asts
+  # Specify AST output directory (--out-dir)
+  python -m inspect4cpp.cli.ast_parser_cli src/ --save-ast --out-dir=my_asts
 
   # Limit AST printing depth (--max-depth)
   python -m inspect4cpp.cli.ast_parser_cli example.cpp --max-depth=3
-
 """
 
 import os
@@ -105,10 +104,10 @@ def parse_filter_kinds(kind_str):
 @click.option(
     "--save-ast",
     is_flag=True,
-    help="Save ASTs to text files under --ast-dir (default: outputs/).",
+    help="Save ASTs to text files under --out-dir (default: outputs/).",
 )
 @click.option(
-    "--ast-dir",
+    "--out-dir",
     type=click.Path(),
     default="outputs",
     show_default=True,
@@ -121,7 +120,7 @@ def parse_filter_kinds(kind_str):
     help="Maximum recursion depth when printing AST.",
 )
 def cli(
-    path, clang_arg, check_only, verbose, filter_kind, save_ast, ast_dir, max_depth
+    path, clang_arg, check_only, verbose, filter_kind, save_ast, out_dir, max_depth
 ):
     """
     CLI entry point.
@@ -143,7 +142,7 @@ def cli(
 
     # Ensure AST save directory exists if requested
     if save_ast:
-        os.makedirs(ast_dir, exist_ok=True)
+        os.makedirs(out_dir, exist_ok=True)
 
     def process_file(fp):
         res = parse_cpp_file(
@@ -166,11 +165,10 @@ def cli(
                 click.echo("--- AST ---")
                 print_ast(tu.cursor, max_depth=max_depth, filter_kinds=kinds)
                 click.echo("--- End AST ---")
-        # Save AST if requested (no terminal output) (no terminal output)
+        # Save AST if requested (no terminal output)
         if save_ast and tu:
-            os.makedirs(ast_dir, exist_ok=True)
             base = os.path.splitext(os.path.basename(fp))[0]
-            out_path = os.path.join(ast_dir, f"{base}_ast.txt")
+            out_path = os.path.join(out_dir, f"{base}_ast.txt")
             with open(out_path, "w", encoding="utf-8") as f:
                 print_ast(tu.cursor, max_depth=max_depth, filter_kinds=kinds, output=f)
             click.secho(f"[INFO] AST written to {out_path}", fg="green")
