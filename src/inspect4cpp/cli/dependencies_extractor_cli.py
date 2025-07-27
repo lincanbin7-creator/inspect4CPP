@@ -29,28 +29,27 @@ import click
 from inspect4cpp.analyzers.dependencies_extractor import extract_repo_dependencies
 from inspect4cpp.utils.html_utils import json_output_to_html
 
+
 @click.command(help="Extract C++ dependencies from a source directory.")
 @click.argument(
     "path",
     type=click.Path(exists=True, file_okay=False, dir_okay=True),
-    metavar="DIRECTORY"
+    metavar="DIRECTORY",
 )
 @click.option(
     "--output-json",
     type=click.Path(),
     metavar="JSON_FILE",
-    help="Write extracted dependency data to a JSON file."
+    help="Write extracted dependency data to a JSON file.",
 )
 @click.option(
     "--output-html",
     type=click.Path(),
     metavar="HTML_FILE",
-    help="Write extracted dependency data to an HTML report."
+    help="Write extracted dependency data to an HTML report.",
 )
 @click.option(
-    "--pretty",
-    is_flag=True,
-    help="Pretty-print the JSON output (indentation)."
+    "--pretty", is_flag=True, help="Pretty-print the JSON output (indentation)."
 )
 def cli(path, output_json, output_html, pretty):
     """
@@ -64,7 +63,7 @@ def cli(path, output_json, output_html, pretty):
     If no output path is given, JSON is printed to stdout.
     """
     click.echo(f"[INFO] Analyzing dependencies in: {path}")
-    
+
     try:
         result = extract_repo_dependencies(path)
     except Exception as e:
@@ -86,6 +85,7 @@ def cli(path, output_json, output_html, pretty):
         os.makedirs(os.path.dirname(output_html) or ".", exist_ok=True)
         json_output_to_html(result, output_path=output_html)
         click.secho(f"[INFO] HTML report saved to: {output_html}", fg="green")
+
 
 if __name__ == "__main__":
     cli()

@@ -27,22 +27,19 @@ import click
 from inspect4cpp.analyzers.project_info_extractor import extract_project_info
 from inspect4cpp.utils.html_utils import render_project_info_html
 
-@click.command(help="Extract project-level metadata (README, license, stars) from local or GitHub repo.")
+
+@click.command(
+    help="Extract project-level metadata (README, license, stars) from local or GitHub repo."
+)
 @click.argument("source", type=str, metavar="PATH_OR_URL")
 @click.option(
-    "--output-json",
-    type=click.Path(),
-    help="Write output as JSON to this path."
+    "--output-json", type=click.Path(), help="Write output as JSON to this path."
 )
 @click.option(
-    "--output-html",
-    type=click.Path(),
-    help="Write output as HTML to this path."
+    "--output-html", type=click.Path(), help="Write output as HTML to this path."
 )
 @click.option(
-    "--pretty",
-    is_flag=True,
-    help="Pretty-print JSON output to console or file."
+    "--pretty", is_flag=True, help="Pretty-print JSON output to console or file."
 )
 def cli(source, output_json, output_html, pretty):
     """
@@ -79,6 +76,7 @@ def cli(source, output_json, output_html, pretty):
         with open(output_html, "w", encoding="utf-8") as f:
             f.write(html)
         click.secho(f"[INFO] HTML report saved to: {output_html}", fg="green")
+
 
 if __name__ == "__main__":
     cli()

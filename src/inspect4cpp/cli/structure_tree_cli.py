@@ -30,33 +30,35 @@ import click
 from inspect4cpp.utils.structure_tree import build_directory_tree
 from inspect4cpp.utils.html_utils import json_output_to_html
 
-@click.command(name="structure-tree", help="Generate a directory structure tree from a C/C++ project.")
+
+@click.command(
+    name="structure-tree",
+    help="Generate a directory structure tree from a C/C++ project.",
+)
 @click.argument(
-    "path",
-    type=click.Path(exists=True, file_okay=False),
-    metavar="DIRECTORY"
+    "path", type=click.Path(exists=True, file_okay=False), metavar="DIRECTORY"
 )
 @click.option(
     "--output-json",
     type=click.Path(writable=True),
-    help="Optional: path to save directory structure as JSON."
+    help="Optional: path to save directory structure as JSON.",
 )
 @click.option(
     "--output-html",
     type=click.Path(writable=True),
-    help="Optional: path to save directory structure as HTML."
+    help="Optional: path to save directory structure as HTML.",
 )
 @click.option(
     "--pretty",
     is_flag=True,
     default=False,
-    help="Pretty-print JSON output to console or file."
+    help="Pretty-print JSON output to console or file.",
 )
 @click.option(
     "--include-hidden",
     is_flag=True,
     default=False,
-    help="Include hidden files and folders in the structure."
+    help="Include hidden files and folders in the structure.",
 )
 def cli(path, output_json, output_html, pretty, include_hidden):
     """
@@ -76,7 +78,7 @@ def cli(path, output_json, output_html, pretty, include_hidden):
         tree = build_directory_tree(
             path=path,
             ignore_hidden=not include_hidden,
-            allowed_exts=(".cpp", ".c", ".h", ".hpp", ".cc")
+            allowed_exts=(".cpp", ".c", ".h", ".hpp", ".cc"),
         )
     except Exception as e:
         click.secho(f"[ERROR] Failed to build structure tree: {e}", fg="red")
@@ -104,6 +106,7 @@ def cli(path, output_json, output_html, pretty, include_hidden):
     # Print to console if needed
     if pretty or (not output_json and not output_html):
         click.echo(json.dumps(tree, indent=2 if pretty else None, ensure_ascii=False))
+
 
 if __name__ == "__main__":
     cli()

@@ -27,30 +27,28 @@ import click
 from inspect4cpp.analyzers.software_type_detector import classify_repo_type
 from inspect4cpp.utils.html_utils import json_output_to_html
 
+
 @click.command(
     help="Classify a repository as library, application, package, script, or unknown."
 )
 @click.argument(
-    "path",
-    type=click.Path(exists=True, file_okay=False, dir_okay=True),
-    metavar="PATH"
+    "path", type=click.Path(exists=True, file_okay=False, dir_okay=True), metavar="PATH"
 )
 @click.option(
-    "-o", "--output-json",
+    "-o",
+    "--output-json",
     type=click.Path(),
     metavar="JSON_FILE",
-    help="Write classification result to JSON file."
+    help="Write classification result to JSON file.",
 )
 @click.option(
     "--output-html",
     type=click.Path(),
     metavar="HTML_FILE",
-    help="Write classification result to HTML report."
+    help="Write classification result to HTML report.",
 )
 @click.option(
-    "--pretty",
-    is_flag=True,
-    help="Pretty-print JSON output to console or file."
+    "--pretty", is_flag=True, help="Pretty-print JSON output to console or file."
 )
 def cli(path, output_json, output_html, pretty):
     """
@@ -85,6 +83,7 @@ def cli(path, output_json, output_html, pretty):
         os.makedirs(os.path.dirname(output_html) or ".", exist_ok=True)
         json_output_to_html(result, output_path=output_html)
         click.secho(f"[INFO] HTML written to {output_html}", fg="green")
+
 
 if __name__ == "__main__":
     cli()

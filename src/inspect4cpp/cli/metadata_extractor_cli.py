@@ -7,36 +7,37 @@ from inspect4cpp.analyzers.metadata_extractor import extract_metadata_from_ast
 from inspect4cpp.utils.html_utils import json_output_to_html
 
 
-@click.command(help="Extract metadata (functions, classes, structs, etc.) from a C++ source file.")
+@click.command(
+    help="Extract metadata (functions, classes, structs, etc.) from a C++ source file."
+)
 @click.argument(
-    "path",
-    type=click.Path(exists=True, dir_okay=False, file_okay=True),
-    metavar="FILE"
+    "path", type=click.Path(exists=True, dir_okay=False, file_okay=True), metavar="FILE"
 )
 @click.option(
-    "-a", "--clang-arg",
+    "-a",
+    "--clang-arg",
     multiple=True,
     metavar="FLAG",
-    help="Additional Clang compile arguments (e.g. -std=c++17, -Iinclude). Can be repeated."
+    help="Additional Clang compile arguments (e.g. -std=c++17, -Iinclude). Can be repeated.",
 )
 @click.option(
     "--output-json",
     "output_json",
     type=click.Path(),
     metavar="JSON_FILE",
-    help="Write metadata to this file in JSON format."
+    help="Write metadata to this file in JSON format.",
 )
 @click.option(
     "--output-html",
     "output_html",
     type=click.Path(),
     metavar="HTML_FILE",
-    help="Write metadata to this file in HTML format (table view)."
+    help="Write metadata to this file in HTML format (table view).",
 )
 @click.option(
     "--pretty",
     is_flag=True,
-    help="Pretty-print the JSON output (indentation and formatting)."
+    help="Pretty-print the JSON output (indentation and formatting).",
 )
 def cli(path, clang_arg, output_json, output_html, pretty):
     """
@@ -80,7 +81,9 @@ def cli(path, clang_arg, output_json, output_html, pretty):
         click.secho(f"[INFO] JSON written to {output_json}", fg="green")
     else:
         # Print to stdout
-        click.echo(json.dumps(metadata, indent=2 if pretty else None, ensure_ascii=False))
+        click.echo(
+            json.dumps(metadata, indent=2 if pretty else None, ensure_ascii=False)
+        )
 
     # Output to HTML file
     if output_html:

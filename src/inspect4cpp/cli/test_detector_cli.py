@@ -31,33 +31,30 @@ import click
 from inspect4cpp.analyzers.test_detector import detect_test_files
 from inspect4cpp.utils.html_utils import json_output_to_html
 
-@click.command(help="Detect C/C++ test files using naming conventions and optional content analysis.")
-@click.argument(
-    "path",
-    type=click.Path(exists=True, readable=True),
-    metavar="PATH"
+
+@click.command(
+    help="Detect C/C++ test files using naming conventions and optional content analysis."
 )
+@click.argument("path", type=click.Path(exists=True, readable=True), metavar="PATH")
 @click.option(
     "--no-content-check",
     is_flag=True,
-    help="Skip content-based verification; use only naming and directory conventions."
+    help="Skip content-based verification; use only naming and directory conventions.",
 )
 @click.option(
     "--output-json",
     type=click.Path(writable=True),
     metavar="JSON_FILE",
-    help="Write detected test file list to JSON_FILE."
+    help="Write detected test file list to JSON_FILE.",
 )
 @click.option(
     "--output-html",
     type=click.Path(writable=True),
     metavar="HTML_FILE",
-    help="Write detected test file list as HTML report to HTML_FILE."
+    help="Write detected test file list as HTML report to HTML_FILE.",
 )
 @click.option(
-    "--pretty",
-    is_flag=True,
-    help="Pretty-print JSON output to console or file."
+    "--pretty", is_flag=True, help="Pretty-print JSON output to console or file."
 )
 def cli(path, no_content_check, output_json, output_html, pretty):
     """
@@ -92,6 +89,7 @@ def cli(path, no_content_check, output_json, output_html, pretty):
         os.makedirs(os.path.dirname(output_html) or ".", exist_ok=True)
         json_output_to_html(result, output_path=output_html)
         click.secho(f"[INFO] HTML written to: {output_html}", fg="green")
+
 
 if __name__ == "__main__":
     cli()

@@ -31,26 +31,27 @@ import click
 from inspect4cpp.analyzers.doxygen_parser import parse_doxygen_xml
 from inspect4cpp.utils.html_utils import json_output_to_html
 
-@click.command(help="Extract class and function documentation from Doxygen-generated XML directory.")
+
+@click.command(
+    help="Extract class and function documentation from Doxygen-generated XML directory."
+)
 @click.argument(
     "xml_dir",
     type=click.Path(exists=True, file_okay=False, dir_okay=True),
-    metavar="DOXYGEN_XML_DIR"
+    metavar="DOXYGEN_XML_DIR",
 )
 @click.option(
     "--output-json",
     type=click.Path(),
-    help="Write the extracted documentation to a JSON file."
+    help="Write the extracted documentation to a JSON file.",
 )
 @click.option(
     "--output-html",
     type=click.Path(),
-    help="Write the extracted documentation to an HTML file."
+    help="Write the extracted documentation to an HTML file.",
 )
 @click.option(
-    "--pretty",
-    is_flag=True,
-    help="Pretty-print the JSON output with indentation."
+    "--pretty", is_flag=True, help="Pretty-print the JSON output with indentation."
 )
 def cli(xml_dir, output_json, output_html, pretty):
     """
@@ -62,7 +63,7 @@ def cli(xml_dir, output_json, output_html, pretty):
         --pretty        Format JSON with indentation (for readability)
     """
     click.echo(f"[INFO] Parsing Doxygen XML from: {xml_dir}")
-    
+
     try:
         result = parse_doxygen_xml(xml_dir)
     except Exception as e:
@@ -83,6 +84,7 @@ def cli(xml_dir, output_json, output_html, pretty):
         os.makedirs(os.path.dirname(output_html) or ".", exist_ok=True)
         json_output_to_html(result, output_path=output_html)
         click.secho(f"[INFO] HTML report written to: {output_html}", fg="green")
+
 
 if __name__ == "__main__":
     cli()

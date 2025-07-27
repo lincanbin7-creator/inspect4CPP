@@ -28,27 +28,24 @@ from clang.cindex import Index  # Optional here, but could be used internally
 from inspect4cpp.analyzers.main_detector import detect_main_functions
 from inspect4cpp.utils.html_utils import json_output_to_html
 
+
 @click.command(help="Detect `main()` function(s) from a C/C++ file or directory.")
-@click.argument(
-    "path",
-    type=click.Path(exists=True, readable=True),
-    metavar="PATH"
-)
+@click.argument("path", type=click.Path(exists=True, readable=True), metavar="PATH")
 @click.option(
     "--output-json",
     type=click.Path(writable=True),
-    help="Path to save main function results as JSON."
+    help="Path to save main function results as JSON.",
 )
 @click.option(
     "--output-html",
     type=click.Path(writable=True),
-    help="Path to save main function results as HTML."
+    help="Path to save main function results as HTML.",
 )
 @click.option(
     "--pretty",
     is_flag=True,
     default=False,
-    help="Pretty-print JSON to console or file."
+    help="Pretty-print JSON to console or file.",
 )
 def cli(path, output_json, output_html, pretty):
     """
@@ -83,6 +80,7 @@ def cli(path, output_json, output_html, pretty):
         os.makedirs(os.path.dirname(output_html) or ".", exist_ok=True)
         json_output_to_html(result, output_path=output_html)
         click.secho(f"[INFO] HTML output written to: {output_html}", fg="green")
+
 
 if __name__ == "__main__":
     cli()
