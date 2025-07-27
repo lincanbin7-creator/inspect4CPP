@@ -8,26 +8,28 @@ and optionally including hidden files/folders.
 
 Supported extensions: .cpp, .c, .h, .hpp, .cc
 
-Output formats:
-- JSON (for automation or further processing)
-- HTML (visual structure view)
+Output can be printed to the console, or saved as JSON and/or HTML collections.
 
 Usage Examples:
   # Print structure tree to console (pretty-printed)
   python -m inspect4cpp.cli.structure_tree_cli ./project --pretty
 
-  # Save as JSON and HTML
-  python -m inspect4cpp.cli.structure_tree_cli ./project --output-json out/tree.json --output-html out/tree.html
+  # Save as JSON and HTML to default 'outputs/' directory
+  python -m inspect4cpp.cli.structure_tree_cli ./project --output-json --output-html
 
   # Include hidden files
   python -m inspect4cpp.cli.structure_tree_cli ./project --include-hidden
+
+  # Save to custom folder 'reports'
+  python -m inspect4cpp.cli.structure_tree_cli ./project \
+      --output-json --output-html --out-dir reports
 """
 
 import os
 import json
 import click
 
-from inspect4cpp.utils.structure_tree import build_directory_tree
+from inspect4cpp.analyzers.structure_tree import build_directory_tree
 from inspect4cpp.utils.html_utils import json_output_to_html
 
 
@@ -39,20 +41,18 @@ from inspect4cpp.utils.html_utils import json_output_to_html
     "path", type=click.Path(exists=True, file_okay=False), metavar="DIRECTORY"
 )
 @click.option(
-    "--output-json",
-    type=click.Path(writable=True),
-    help="Optional: path to save directory structure as JSON.",
+    "--output-json", is_flag=True, help="Save JSON report to the output directory."
 )
 @click.option(
     "--output-html",
-    type=click.Path(writable=True),
-    help="Optional: path to save directory structure as HTML.",
+    is_flag=True,
+    help="Save HTML report (generated from JSON) to the output directory.",
 )
 @click.option(
     "--pretty",
     is_flag=True,
     default=False,
-    help="Pretty-print JSON output to console or file.",
+    help="Pretty-print JSON result to stdout or file with indentation.",
 )
 @click.option(
     "--include-hidden",
@@ -60,20 +60,24 @@ from inspect4cpp.utils.html_utils import json_output_to_html
     default=False,
     help="Include hidden files and folders in the structure.",
 )
-def cli(path, output_json, output_html, pretty, include_hidden):
+@click.option(
+    "--out-dir",
+    type=click.Path(),
+    default="outputs",
+    show_default=True,
+    help="Directory to write JSON/HTML outputs when file flags are used.",
+)
+def cli(path, output_json, output_html, pretty, include_hidden, out_dir):
     """
-    Generate a C/C++ directory tree rooted at DIRECTORY.
+    Main entry point for structure_tree CLI.
 
-    Options:
-        --output-json     Save structure to a JSON file
-        --output-html     Save structure to an HTML report
-        --pretty          Pretty-print JSON (to console or file)
-        --include-hidden  Include hidden files and directories
-
-    If no output path is specified, the tree is printed to the console.
+    - Scans DIRECTORY, optionally including hidden items.
+    - Builds nested tree of allowed extensions.
+    - Outputs the tree in JSON and/or HTML, or prints to console.
     """
     click.echo(f"[INFO] Scanning directory tree from: {path}")
 
+    # 1) Build the directory tree
     try:
         tree = build_directory_tree(
             path=path,
@@ -84,26 +88,24 @@ def cli(path, output_json, output_html, pretty, include_hidden):
         click.secho(f"[ERROR] Failed to build structure tree: {e}", fg="red")
         raise click.Abort()
 
-    # Write to JSON
+    # 2) Prepare output directory if writing files
+    if output_json or output_html:
+        os.makedirs(out_dir, exist_ok=True)
+
+    # 3) JSON report handling
     if output_json:
-        try:
-            os.makedirs(os.path.dirname(output_json) or ".", exist_ok=True)
-            with open(output_json, "w", encoding="utf-8") as f:
-                json.dump(tree, f, indent=2 if pretty else None, ensure_ascii=False)
-            click.secho(f"[INFO] JSON output saved to: {output_json}", fg="green")
-        except Exception as e:
-            click.secho(f"[ERROR] Failed to write JSON file: {e}", fg="red")
+        json_path = os.path.join(out_dir, "tree.json")
+        with open(json_path, "w", encoding="utf-8") as jf:
+            json.dump(tree, jf, indent=2 if pretty else None, ensure_ascii=False)
+        click.secho(f"[INFO] JSON written to: {json_path}", fg="green")
 
-    # Write to HTML
+    # 4) HTML report handling
     if output_html:
-        try:
-            os.makedirs(os.path.dirname(output_html) or ".", exist_ok=True)
-            json_output_to_html(tree, output_path=output_html)
-            click.secho(f"[INFO] HTML output saved to: {output_html}", fg="green")
-        except Exception as e:
-            click.secho(f"[ERROR] Failed to write HTML file: {e}", fg="red")
+        html_path = os.path.join(out_dir, "tree.html")
+        json_output_to_html(tree, output_path=html_path)
+        click.secho(f"[INFO] HTML written to: {html_path}", fg="green")
 
-    # Print to console if needed
+    # 5) Console output: print JSON when no file outputs or when --pretty
     if pretty or (not output_json and not output_html):
         click.echo(json.dumps(tree, indent=2 if pretty else None, ensure_ascii=False))
 
