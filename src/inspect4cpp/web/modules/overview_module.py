@@ -25,7 +25,7 @@ def render_overview_module():
     Render the overview page for inspect4C++.
 
     This function defines the landing page for the web-based static analysis platform
-    `inspect4C++`, using Streamlit to display an overview of the tool’s purpose, usage
+    `inspect4C++`, using Streamlit to display an overview of the tool's purpose, usage
     instructions, and a categorised list of available analysis modules.
 
     Features displayed:
@@ -55,7 +55,7 @@ def render_overview_module():
         inspired by the open-source project
         <a href="https://github.com/SoftwareUnderstanding/inspect4py" target="_blank"><b><i>inspect4py</i></b></a>.<br><br>
         It performs static analysis directly on source code to extract a wide range of metadata — including<br>
-        <i>functions</i>, <i>classes</i>, <i>documentation comments</i>, <i>control flow</i>, and <i>dependencies</i> —<br>
+        <i>functions</i>, <i>classes</i>, <i>documentation comments</i>, and <i>dependencies</i> —<br>
         and presents the results in structured <code>JSON</code> and <code>HTML</code> formats.
     </div>
     """,
