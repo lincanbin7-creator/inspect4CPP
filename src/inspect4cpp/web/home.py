@@ -20,6 +20,7 @@ Each module's UI logic is rendered through its corresponding `render_..._module(
 import os
 import sys
 from PIL import Image
+from pathlib import Path
 import streamlit as st
 from streamlit_lottie import st_lottie
 import requests
@@ -89,9 +90,12 @@ lottie_coding = load_lottieurl(
 # ------------------------------------------------------------------------------
 # Sidebar layout and navigation
 # ------------------------------------------------------------------------------
+BASE_DIR = Path(__file__).parent
+
 with st.sidebar:
-    # Logo display
-    logo = Image.open("assets/inspect4cpp_icon.png")
+    # Logo display (safe path)
+    logo_path = BASE_DIR / "assets" / "inspect4cpp_icon.png"
+    logo = Image.open(logo_path)
     st.image(logo, width=200)
 
     # Primary view selection
@@ -123,7 +127,7 @@ with st.sidebar:
                 "Structure Tree Generator",
                 "Test Detector",
                 "Software Type Detector",
-                "Doxygen Parser"
+                "Doxygen Parser",
             ],
         )
 
