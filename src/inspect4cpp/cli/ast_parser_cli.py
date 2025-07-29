@@ -1,55 +1,50 @@
 """
 ast_parser_cli.py
 
-Command-line interface for parsing and analyzing C++ source files using libclang.
+Command-line interface for extracting structured AST data from C++ source files using libclang.
 
-Features:
-- Parse a single C++ source file or all C++ files in a directory.
-- Accept custom Clang compilation arguments (e.g., -std=c++17, -Iinclude).
-- Support a check-only mode that validates parse success silently.
-- Print verbose Clang diagnostics (warnings and errors).
-- Render the AST node hierarchy in the terminal by default.
-- Filter displayed AST nodes by specific kinds (function, class, struct, etc.).
-- Optionally save AST to text files with --save-ast (default directory: outputs/ or user-specified).
+This CLI tool is part of inspect4C++ and enables:
+- Parsing of a single C++ source file or a directory of files.
+- Support for custom Clang compilation arguments (e.g. -std=c++17, -Iinclude).
+- Filtering AST nodes by kind (e.g. function, class, var, struct).
+- Limiting maximum tree depth for the AST.
+- Output options:
+  - **Console**: Pretty-print AST JSON to stdout with `--pretty`, or minimal JSON by default.
+  - **JSON**: Save structured AST to JSON file (`--output-json`).
+  - **HTML**: Generate browsable HTML report from JSON (`--output-html`).
 
 Usage Examples:
-  # Parse a single file (PATH argument)
-  python -m inspect4cpp.cli.ast_parser_cli example.cpp
 
-  # Add custom Clang compiler flags (--clang-arg)
-  python -m inspect4cpp.cli.ast_parser_cli src/ --clang-arg=-std=c++17 --clang-arg=-Iinclude
+  # Parse a single file and pretty-print to console
+  python -m inspect4cpp.cli.ast_parser_cli example.cpp --pretty
 
-  # Only check parsing without showing AST (--check-only)
-  python -m inspect4cpp.cli.ast_parser_cli example.cpp --check-only
+  # Parse a directory and save both JSON and HTML
+  python -m inspect4cpp.cli.ast_parser_cli src/ \
+      --output-json --output-html
 
-  # Show diagnostics in detail (--verbose)
-  python -m inspect4cpp.cli.ast_parser_cli example.cpp --verbose
+  # Apply filter to only include functions and classes
+  python -m inspect4cpp.cli.ast_parser_cli main.cpp \
+      --filter-kind=function,class --pretty
 
-  # Filter AST nodes by kind (--filter-kind)
-  python -m inspect4cpp.cli.ast_parser_cli example.cpp --filter-kind=function,class
+  # Save output to a custom directory
+  python -m inspect4cpp.cli.ast_parser_cli project/ \
+      --output-json --output-html --out-dir=ast_reports
 
-  # Save AST to files (--save-ast)
-  python -m inspect4cpp.cli.ast_parser_cli src/ --save-ast
-
-  # Specify AST output directory (--out-dir)
-  python -m inspect4cpp.cli.ast_parser_cli src/ --save-ast --out-dir=my_asts
-
-  # Limit AST printing depth (--max-depth)
-  python -m inspect4cpp.cli.ast_parser_cli example.cpp --max-depth=3
+  # Output file naming conventions:
+  #   Directory mode: <out_dir>/ast.json, <out_dir>/ast.html
+  #   File mode:      <out_dir>/<basename>_ast.json, <out_dir>/<basename>_ast.html
 """
 
 import os
+import json
 import click
 from clang.cindex import CursorKind
 
-from inspect4cpp.analyzers.ast_parser import (
-    parse_cpp_file,
-    parse_multiple_cpp_files,
-    print_ast,
-)
+from inspect4cpp.analyzers.ast_parser import parse_cpp_file, extract_ast_summary
 from inspect4cpp.utils.file_utils import collect_cpp_files
+from inspect4cpp.utils.html_utils import json_output_to_html
 
-# Maps string identifiers to libclang CursorKind enum members.
+# Supported AST node kinds
 KIND_MAP = {
     "function": CursorKind.FUNCTION_DECL,
     "class": CursorKind.CLASS_DECL,
@@ -61,8 +56,7 @@ KIND_MAP = {
 
 def parse_filter_kinds(kind_str):
     """
-    Parse a comma-separated string of kind names (e.g. "function,class")
-    into a set of CursorKind enums.
+    Convert comma-separated kind names into a set of CursorKind enums.
     """
     if not kind_str:
         return None
@@ -70,117 +64,112 @@ def parse_filter_kinds(kind_str):
     return {KIND_MAP[k] for k in parts if k in KIND_MAP}
 
 
-@click.command(
-    name="ast_parser",
-    help=(
-        "Parse C++ source files, display diagnostics, and render AST in terminal. "
-        "Use --save-ast to write AST to files."
-    ),
-)
+@click.command()
 @click.argument(
     "path", type=click.Path(exists=True, dir_okay=True, file_okay=True), metavar="PATH"
 )
 @click.option(
-    "-a",
-    "--clang-arg",
-    multiple=True,
-    metavar="FLAG",
-    help="Clang compilation argument (e.g. '-std=c++17', '-Iinclude'). Repeatable.",
+    "--clang-arg", "-a", multiple=True, help="Custom clang argument (repeatable)."
 )
 @click.option(
-    "--check-only",
-    is_flag=True,
-    help="Only verify parsing success; suppress diagnostics and AST output.",
+    "--check-only", is_flag=True, help="Only verify parsing success; suppress output."
 )
-@click.option(
-    "--verbose", is_flag=True, help="Show parsing diagnostics (warnings and errors)."
-)
+@click.option("--verbose", is_flag=True, help="Show Clang diagnostics.")
 @click.option(
     "--filter-kind",
     type=str,
-    metavar="KINDS",
-    help="Comma-separated AST node kinds to display (e.g., function,class,struct).",
+    help="Comma-separated kinds to include (e.g. function,class).",
 )
+@click.option("--output-json", is_flag=True, help="Save structured AST as JSON.")
 @click.option(
-    "--save-ast",
-    is_flag=True,
-    help="Save ASTs to text files under --out-dir (default: outputs/).",
+    "--output-html", is_flag=True, help="Save HTML version of AST (from JSON)."
 )
+@click.option("--pretty", is_flag=True, help="Pretty-print AST JSON to console.")
 @click.option(
     "--out-dir",
     type=click.Path(),
     default="outputs",
     show_default=True,
-    help="Directory to save AST files when --save-ast is used.",
+    help="Output directory.",
 )
 @click.option(
-    "--max-depth",
-    type=int,
-    default=None,
-    help="Maximum recursion depth when printing AST.",
+    "--max-depth", type=int, default=None, help="Limit recursion depth in AST."
 )
 def cli(
-    path, clang_arg, check_only, verbose, filter_kind, save_ast, out_dir, max_depth
+    path,
+    clang_arg,
+    check_only,
+    verbose,
+    filter_kind,
+    output_json,
+    output_html,
+    pretty,
+    out_dir,
+    max_depth,
 ):
     """
-    CLI entry point.
+    Analyze and extract AST from C++ source file(s) at PATH.
 
-    PATH is either a C++ source file or a directory containing C++ files.
+    Depending on flags, the result can be printed to console or saved as JSON/HTML.
     """
-    # Collect file(s)
-    if os.path.isdir(path):
-        try:
-            filepaths = collect_cpp_files(path)
-        except ValueError as e:
-            click.secho(f"[ERROR] {e}", fg="red")
-            raise click.Abort()
-    else:
-        filepaths = [path]
+    is_dir = os.path.isdir(path)
+    filepaths = collect_cpp_files(path) if is_dir else [path]
+
+    if output_json or output_html:
+        os.makedirs(out_dir, exist_ok=True)
 
     clang_args = list(clang_arg) if clang_arg else None
     kinds = parse_filter_kinds(filter_kind)
 
-    # Ensure AST save directory exists if requested
-    if save_ast:
-        os.makedirs(out_dir, exist_ok=True)
-
-    def process_file(fp):
+    for fp in filepaths:
         res = parse_cpp_file(
-            filepath=fp,
+            fp,
             clang_args=clang_args,
             check_only=check_only,
             verbose=verbose,
             show_ast=False,
         )
         tu = res.get("tu")
-        # If not saving AST, print to terminal
-        if not save_ast:
-            click.echo(f"Parsing: {fp}")
-            # Print diagnostics only in verbose mode
-            if verbose:
-                for diag in res.get("diagnostics", []):
-                    click.echo(f"[DIAG] {diag}")
-            # Always print AST unless in check-only
-            if not check_only and tu:
-                click.echo("--- AST ---")
-                print_ast(tu.cursor, max_depth=max_depth, filter_kinds=kinds)
-                click.echo("--- End AST ---")
-        # Save AST if requested (no terminal output)
-        if save_ast and tu:
-            base = os.path.splitext(os.path.basename(fp))[0]
-            out_path = os.path.join(out_dir, f"{base}_ast.txt")
-            with open(out_path, "w", encoding="utf-8") as f:
-                print_ast(tu.cursor, max_depth=max_depth, filter_kinds=kinds, output=f)
-            click.secho(f"[INFO] AST written to {out_path}", fg="green")
-        return res
 
-    # Single or multi-file processing
-    if len(filepaths) == 1:
-        process_file(filepaths[0])
-    else:
-        click.echo(f"Parsing {len(filepaths)} files in '{path}'...")
-        for fp in filepaths:
-            process_file(fp)
+        if not tu:
+            click.secho(f"[ERROR] Failed to parse {fp}", fg="red")
+            continue
+
+        if check_only:
+            continue
+
+        filename = os.path.basename(fp)
+        base = os.path.splitext(filename)[0]
+
+        # Optional verbose diagnostics
+        if verbose:
+            for diag in res.get("diagnostics", []):
+                click.echo(f"[DIAG] {diag}")
+
+        # Extract AST summary
+        summary = extract_ast_summary(tu.cursor, kinds=kinds, max_depth=max_depth)
+        json_summary = {filename: summary}
+
+        # Print to console
+        if pretty or (not output_json and not output_html):
+            click.echo(json.dumps(json_summary, indent=2 if pretty else None))
+
+        # Write JSON file
+        if output_json:
+            json_path = os.path.join(
+                out_dir, f"{'ast' if is_dir else base + '_ast'}.json"
+            )
+            with open(json_path, "w", encoding="utf-8") as jf:
+                json.dump(json_summary, jf, indent=2 if pretty else None)
+            click.secho(f"[INFO] AST JSON written to: {json_path}", fg="green")
+
+        # Write HTML file
+        if output_html:
+            html_path = os.path.join(
+                out_dir, f"{'ast' if is_dir else base + '_ast'}.html"
+            )
+            json_output_to_html(json_summary, output_path=html_path)
+            click.secho(f"[INFO] AST HTML written to: {html_path}", fg="green")
 
 
 if __name__ == "__main__":
