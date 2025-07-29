@@ -422,3 +422,39 @@ def get_source_segment(node, file_cache=None):
         # Log and fail gracefully
         logger.error(f"Error extracting source segment: {e}")
         return ""
+
+
+def extract_ast_summary(cursor, kinds=None, max_depth=None):
+    """
+    Recursively extract AST summary from the given libclang cursor.
+
+    - Always include the root node (TranslationUnit).
+    - Only apply `kinds` filter to child nodes.
+    - Return None only if the entire subtree is empty or excluded.
+    """
+
+    def recurse(node, depth=0):
+        if max_depth is not None and depth > max_depth:
+            return None
+
+        # Always include root node (depth==0), apply filter only to children
+        include_node = (depth == 0) or (kinds is None or node.kind in kinds)
+        if not include_node:
+            return None
+
+        result = {
+            "kind": str(node.kind).split(".")[-1],
+            "spelling": node.spelling,
+            "line": node.location.line,
+            "column": node.location.column,
+            "children": [],
+        }
+
+        for child in node.get_children():
+            child_data = recurse(child, depth + 1)
+            if child_data:
+                result["children"].append(child_data)
+
+        return result
+
+    return recurse(cursor)
