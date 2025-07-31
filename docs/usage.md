@@ -713,7 +713,7 @@ inspect4cpp doxygen build/xml --output-json --output-html --out-dir reports
 To use the web UI:
 
 ```bash
-streamlit run web_app.py
+streamlit run src/inspect4cpp/web/home.py
 ```
 
 Then open `http://localhost:8501` in your browser.
