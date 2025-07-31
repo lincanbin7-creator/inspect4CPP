@@ -107,7 +107,6 @@ Most modules generate results in both machine- and human-readable formats:
 
 * `.json`: structured data for automation
 * `.html`: browsable reports
-* `.txt`: for AST textual output
 
 Schemas and examples are available in the [Output Documentation](docs/output.md).
 
