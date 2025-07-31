@@ -1,16 +1,28 @@
+# macOS system files
 .DS_Store
-.venv
-.vscode
-src/inspect4cpp.egg-info/
 
-# Test cache
-src/inspect4cpp/__pycache__/
-src/inspect4cpp/analyzers/__pycache__/
-src/inspect4cpp/core/__pycache__/
-src/inspect4cpp/cli/__pycache__/
-src/inspect4cpp/utils/__pycache__/
-src/inspect4cpp/web/__pycache__/
-web/modules/__pycache__/
-test/__pycache__/
-outputs/
+# Virtual environments
+.venv/
+
+# Editor configuration
+.vscode/
+
+# Build metadata
+src/inspect4cpp.egg-info/
 build/
+outputs/
+
+# Python bytecode and cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Local test/output caches
+test/__pycache__/
+src/inspect4cpp/**/__pycache__/
+
+# MkDocs build output (optional if using MkDocs)
+site/
+
+# Jupyter or IPython metadata (if used)
+.ipynb_checkpoints/
