@@ -14,11 +14,18 @@ license = { text = "MIT" }
 requires-python = ">=3.8"
 keywords = ["cpp", "ast", "cli", "static-analysis", "inspect"]
 dependencies = [
-  "click>=8.1",
-  "clang>=14.0",                 # Ensure libclang is installed in system too
-  "jinja2>=3.1",                 # For HTML rendering
-  "fastapi>=0.95",               # Optional: for web backend
-  "uvicorn[standard]>=0.22",     # Optional: dev server
+  "click==8.2.1",
+  "libclang>=16.0",
+  "json2html==1.3.0",
+  "markdown==3.8.2",
+  "pillow==11.3.0",
+  "requests==2.32.4"
+]
+
+[project.optional-dependencies]
+web = [
+  "streamlit==1.47.0",
+  "streamlit-lottie==0.0.5"
 ]
 
 [project.urls]
