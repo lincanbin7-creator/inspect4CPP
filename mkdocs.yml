@@ -1,4 +1,4 @@
-site_name: inspect4cpp 
+site_name: inspect4C++ 
 nav:
   - Home: index.md
   - Install: install.md
