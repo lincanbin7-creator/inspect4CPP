@@ -2,42 +2,73 @@
 build_parser.py
 ====================================================================
 
-This module provides static parsing of C/C++ projects that use either CMake or Makefile-based build systems.
-It extracts high-level metadata such as project type, source files, build targets, dependencies, and run commands
-by analysing build configuration files without executing them.
+Static parsing utilities for C and C++ projects that use either CMake
+(`CMakeLists.txt`) or Makefile build systems.
 
+These parsers **do not** invoke cmake/make; they only read the build
+configuration text to extract high-level metadata:
+
+    - Project type ("package", "library", or "unknown")
+    - Build targets (executables and libraries)
+    - Source files
+    - Linked dependencies
+    - Suggested build and run commands
+    - Warnings and non-fatal parse issues
+
+This makes them suitable for:
+    - Static analysis
+    - Documentation generation
+    - CI/CD build-file validation
+
+--------------------------------------------------------------------
 Supported Build Systems
------------------------
+--------------------------------------------------------------------
+
 1. **CMake** (`CMakeLists.txt`)
-   - Extracts project name, executable and library targets, source files, dependencies, and subdirectories.
-   - Determines project type: "package", "library", or "unknown".
+   Extracts:
+       * `project(...)` name
+       * Executable targets from `add_executable(...)`
+       * Library targets from `add_library(...)`
+       * Source files (.cpp, .cc, .cxx, .c) mentioned in build files
+       * Linked dependencies from `find_package(...)` and
+         `target_link_libraries(...)`
+       * Recursively parses subdirectories from `add_subdirectory(...)`
+
+   Determines project type:
+       * "package" if any executable targets exist
+       * "library" if only library targets exist
+       * "unknown" if neither
 
 2. **Makefile**
-   - Parses declared targets, compiler invocations, source files, and linked libraries.
-   - Uses heuristics to identify executable targets and classify the project.
+   Extracts:
+       * Declared targets (first token before `:`)
+       * Executable targets via a compiler `-o` detection heuristic
+       * Source files (.cpp, .cc, .cxx, .c)
+       * Linked libraries from `-l<lib>` flags
+       * Recursively parses sub-Makefiles or directories invoked via
+         `$(MAKE) -C <dir>`
 
-Key Functions
--------------
-- `parse_cmake_project(project_dir: str) -> dict`
-- `parse_makefile_project(project_dir: str) -> dict`
+   Determines project type:
+       * "package" if any runnable executable targets are detected
+       * "library" if any target name contains "lib"
+       * "unknown" otherwise
 
-Each function:
-- Traverses the given project directory recursively.
-- Avoids redundant parsing using a visited directory set (`parsed_dirs`).
-- Aggregates build metadata across submodules.
+--------------------------------------------------------------------
+Return Format
+--------------------------------------------------------------------
 
-Return Structure
-----------------
-Each parser returns a dictionary with the following keys:
-    - type (str): One of "package", "library", or "unknown".
-    - installation (str): Suggested build command.
-    - run (List[str]): List of run targets (e.g., `./app`).
-    - source_files (List[str]): List of `.cpp`, `.c`, etc. files.
-    - dependencies (List[str]): Libraries or packages linked to the target.
-    - targets (List[str], Makefile only): All declared Makefile targets.
-    - project_name (str, CMake only): Name from `project(...)`.
-    - warnings (List[str]): Non-critical issues (e.g. missing files or heuristics failing).
-    - error (str or None): Captures I/O or parsing failures.
+Both functions return a `dict` with:
+    type (str)            -- "package", "library", "unknown"
+    installation (str)    -- Suggested build command
+    run (list[str])        -- Suggested run commands (e.g. ["./app"])
+    targets (list[str])    -- All discovered target names
+    project_name (str)     -- CMake only: value from `project(...)`
+    source_files (list[str]) -- Source file paths from build files
+    dependencies (list[str]) -- Linked libraries or packages
+    warnings (list[str])     -- Non-fatal parsing issues
+    error (str|None)         -- Error message if parse failed
+
+--------------------------------------------------------------------
 """
 
 import os
@@ -46,36 +77,36 @@ import re
 
 def parse_cmake_project(project_dir: str, parsed_dirs=None) -> dict:
     """
-    Recursively parse a C++ project's CMakeLists.txt files to extract build metadata.
+    Recursively parse a CMake project to extract build metadata.
+
+    This parser searches for `CMakeLists.txt` in the given directory,
+    and gathers information about targets, source files, dependencies,
+    and run commands. If `add_subdirectory(...)` is found, it recurses
+    into that subdirectory exactly once (avoiding infinite loops).
 
     Args:
-        project_dir (str): Root directory containing the top-level CMakeLists.txt.
-        parsed_dirs (set, optional): Used to prevent revisiting directories in recursion.
+        project_dir (str):
+            Path to the directory containing the CMakeLists.txt.
+        parsed_dirs (set|None):
+            Internal recursion guard; set of already-parsed directories.
 
     Returns:
-        dict: A dictionary with the following keys:
-            - type: "package", "library", or "unknown"
-            - installation: Typical cmake build command
-            - run: List of executable targets
-            - project_name: Detected project name
-            - source_files: List of source file paths (.cpp, .c, etc.)
-            - dependencies: List of linked libraries or packages
-            - warnings: Any parsing-related warnings
-            - error: Error message if failure occurs
+        dict: See module docstring for field definitions.
     """
     if parsed_dirs is None:
         parsed_dirs = set()
 
     if project_dir in parsed_dirs:
         return {}
-
     parsed_dirs.add(project_dir)
+
     cmake_file = os.path.join(project_dir, "CMakeLists.txt")
 
     result = {
         "type": "unknown",
         "installation": "cmake -S . -B build && cmake --build build",
         "run": [],
+        "targets": [],
         "project_name": "UNKNOWN",
         "source_files": [],
         "dependencies": [],
@@ -88,25 +119,30 @@ def parse_cmake_project(project_dir: str, parsed_dirs=None) -> dict:
         return result
 
     try:
-        with open(cmake_file, "r", encoding="utf-8") as f:
-            content = f.read()
+        content = open(cmake_file, "r", encoding="utf-8").read()
     except Exception as e:
-        result["error"] = f"Failed to read CMakeLists.txt: {str(e)}"
+        result["error"] = f"Failed to read CMakeLists.txt: {e}"
         return result
 
-    # Extract project name
-    project_match = re.search(r"project\s*\(\s*([^\s\)]+)", content, re.IGNORECASE)
-    if project_match:
-        result["project_name"] = project_match.group(1)
+    # Project name
+    m = re.search(r"project\s*\(\s*([^\s\)]+)", content, re.IGNORECASE)
+    if m:
+        result["project_name"] = m.group(1)
 
-    # Detect targets
+    # Detect executable and library targets
     exe_targets = re.findall(
         r"add_executable\s*\(\s*([^\s\)]+)", content, re.IGNORECASE
     )
     lib_targets = re.findall(r"add_library\s*\(\s*([^\s\)]+)", content, re.IGNORECASE)
-    exe_targets = [name for name in exe_targets if not re.search(r"\$\{.*?\}", name)]
+
+    # Ignore variable-based names like ${VAR}
+    exe_targets = [t for t in exe_targets if not re.search(r"\$\{.*?\}", t)]
+    lib_targets = [t for t in lib_targets if not re.search(r"\$\{.*?\}", t)]
+
+    result["targets"].extend(exe_targets + lib_targets)
     result["run"] = sorted({f"./{name}" for name in exe_targets})
 
+    # Type inference
     if exe_targets:
         result["type"] = "package"
     elif lib_targets:
@@ -114,12 +150,12 @@ def parse_cmake_project(project_dir: str, parsed_dirs=None) -> dict:
     else:
         result["warnings"].append("No add_executable or add_library found.")
 
-    # Extract source files
+    # Extract source files from CMake text
     result["source_files"] = re.findall(
         r"\b\S+\.(?:cpp|cc|cxx|c)\b", content, re.IGNORECASE
     )
 
-    # Extract dependencies
+    # Dependencies: find_package(...) + target_link_libraries(...)
     find_packages = re.findall(r"find_package\s*\(\s*([^\s\)]+)", content)
     all_links = re.findall(r"target_link_libraries\s*\([^\s\)]+\s+([^\)]+)\)", content)
     libraries = []
@@ -127,16 +163,17 @@ def parse_cmake_project(project_dir: str, parsed_dirs=None) -> dict:
         libraries.extend(re.findall(r"[A-Za-z0-9_:]+", link))
     result["dependencies"] = sorted(set(find_packages + libraries))
 
-    # Recursively parse subdirectories
+    # Recurse into subdirectories
     subdirs = re.findall(r"add_subdirectory\s*\(\s*([^\s\)]+)", content)
     for sub in subdirs:
         sub_path = os.path.join(project_dir, sub)
         if os.path.isdir(sub_path):
             sub_result = parse_cmake_project(sub_path, parsed_dirs)
-            for key in ("source_files", "dependencies", "warnings", "run"):
+            for key in ("source_files", "dependencies", "warnings", "run", "targets"):
                 result[key].extend(sub_result.get(key, []))
 
-    for key in ("source_files", "dependencies", "warnings", "run"):
+    # Remove duplicates
+    for key in ("source_files", "dependencies", "warnings", "run", "targets"):
         result[key] = sorted(set(result[key]))
 
     return result
@@ -144,30 +181,33 @@ def parse_cmake_project(project_dir: str, parsed_dirs=None) -> dict:
 
 def parse_makefile_project(project_dir: str, parsed_dirs=None) -> dict:
     """
-    Recursively parse a C++ project's Makefile(s) to extract build metadata.
+    Recursively parse a Makefile-based project to extract build metadata.
+
+    This parser:
+        * Detects all declared targets
+        * Identifies executable run targets by scanning for compiler
+          invocations ending in `-o <target>` (supports g++, gcc,
+          clang++, $(CC), $(CXX), $(LD))
+        * Collects linked libraries from `-l<lib>` flags
+        * Recurses into subdirectories called with `$(MAKE) -C <dir>`
+          or includes of other Makefiles
 
     Args:
-        project_dir (str): Root directory containing the Makefile.
-        parsed_dirs (set, optional): Used to prevent revisiting directories in recursion.
+        project_dir (str):
+            Path to directory containing a Makefile.
+        parsed_dirs (set|None):
+            Internal recursion guard; set of already-parsed directories.
 
     Returns:
-        dict: A dictionary with the following keys:
-            - type: "package", "library", or "unknown"
-            - installation: Typical make build command
-            - run: List of executable target names
-            - targets: All declared make targets
-            - source_files: List of source files used
-            - dependencies: Linked libraries (e.g. pthread, m)
-            - warnings: Any parsing-related warnings
-            - error: Error message if reading/parsing failed
+        dict: See module docstring for field definitions.
     """
     if parsed_dirs is None:
         parsed_dirs = set()
 
     if project_dir in parsed_dirs:
         return {}
-
     parsed_dirs.add(project_dir)
+
     makefile_path = os.path.join(project_dir, "Makefile")
 
     result = {
@@ -186,25 +226,28 @@ def parse_makefile_project(project_dir: str, parsed_dirs=None) -> dict:
         return result
 
     try:
-        with open(makefile_path, "r", encoding="utf-8") as f:
-            content = f.read()
+        content = open(makefile_path, "r", encoding="utf-8").read()
     except Exception as e:
-        result["error"] = f"Failed to read Makefile: {str(e)}"
+        result["error"] = f"Failed to read Makefile: {e}"
         return result
 
-    # Extract targets
+    # All declared targets (first word before ':')
     result["targets"] = sorted(
         set(re.findall(r"^(\w[\w\-\.]*)\s*:", content, re.MULTILINE))
     )
 
-    # Detect executable commands (heuristic using -o)
+    # Detect runnable executables:
+    # Allow g++, gcc, clang++, $(CC), $(CXX), $(LD)
+    compiler_pattern = r"(?:\$\(\s*(?:CXX|CC|LD)\s*\)|g\+\+|gcc|clang\+\+|clang)"
     for tgt in result["targets"]:
         if tgt.lower() in ("clean", "all", "install"):
             continue
-        pattern = rf"{tgt}:[\s\S]*?\n\s*(?:g\+\+|gcc)[^\n]*-o\s+{tgt}\b"
+        # Look for '-o <tgt>' in a compile/link command for this target
+        pattern = rf"{re.escape(tgt)}:[\s\S]*?\n\s*{compiler_pattern}[^\n]*-o\s+\S*{re.escape(tgt)}\b"
         if re.search(pattern, content, re.IGNORECASE):
             result["run"].append(f"./{tgt}")
 
+    # Type inference
     if result["run"]:
         result["type"] = "package"
     elif any("lib" in t for t in result["targets"]):
@@ -216,19 +259,20 @@ def parse_makefile_project(project_dir: str, parsed_dirs=None) -> dict:
     # Linked libraries
     result["dependencies"] = sorted(set(re.findall(r"-l(\w+)", content)))
 
-    # Recursively parse sub-Makefiles
+    # Recurse into sub-Makefiles or $(MAKE) -C calls
     subdirs = re.findall(
         r"(?:include\s+([\w\/\.\-]+Makefile)|\$\(\s*MAKE\s*\)\s+-C\s+([\w\/\.\-]+))",
         content,
     )
     for match in subdirs:
-        subdir = match[0] or match[1]
-        sub_path = os.path.join(project_dir, os.path.dirname(subdir))
+        subdir = (match[0] or match[1]).strip()
+        sub_path = os.path.join(project_dir, subdir)  # FIX: do not use dirname()
         if os.path.isdir(sub_path):
             sub_result = parse_makefile_project(sub_path, parsed_dirs)
             for key in ("source_files", "dependencies", "warnings", "run", "targets"):
                 result[key].extend(sub_result.get(key, []))
 
+    # Remove duplicates
     for key in ("source_files", "dependencies", "warnings", "run", "targets"):
         result[key] = sorted(set(result[key]))
 
