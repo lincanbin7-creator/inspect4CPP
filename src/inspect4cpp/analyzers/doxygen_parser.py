@@ -193,6 +193,10 @@ def extract_text_from_para(section):
     """
     Extract textual content from <para> nodes inside a section.
 
+    This implementation uses Element.itertext() so that both element .text and
+    child .tail are captured in document order (e.g., '<bold>beta</bold> gamma.'
+    yields 'beta gamma.'). Each <para> becomes one line; lines are joined by '\n'.
+
     Args:
         section (ET.Element): The description section (brief/detailed).
 
@@ -202,13 +206,10 @@ def extract_text_from_para(section):
     if section is None:
         return ""
 
-    paras = section.findall("para")
     lines = []
-    for p in paras:
-        if p.text:
-            lines.append(p.text.strip())
-        for child in p.findall(".//*"):
-            if child.text:
-                lines.append(child.text.strip())
+    for p in section.findall("para"):
+        text = "".join(p.itertext()).strip()
+        if text:
+            lines.append(text)
 
     return "\n".join(lines).strip()
