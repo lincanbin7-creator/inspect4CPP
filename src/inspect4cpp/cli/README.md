@@ -61,4 +61,4 @@ python -m inspect4cpp.cli test .
 
 ## Full Usage
 
-For detailed, module-by-module CLI instructions (including all options and examples), see the [Usage Guide](../../docs/usage.md).
+For detailed, module-by-module CLI instructions (including all options and examples), see the [Usage Guide](../../../docs/usage.md).
