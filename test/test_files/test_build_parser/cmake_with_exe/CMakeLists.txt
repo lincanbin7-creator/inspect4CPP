@@ -1,7 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
 project(MyApp)
-
-add_executable(MyApp main.cpp utils.cpp)
-
-find_package(OpenCV REQUIRED)
-target_link_libraries(MyApp OpenCV::Core)
+add_executable(my_app main.cpp util.cpp)
+find_package(OpenCV)
+target_link_libraries(my_app opencv_core)

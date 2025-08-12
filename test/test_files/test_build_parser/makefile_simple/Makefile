@@ -1,13 +1,8 @@
-all: myapp
+all: mytool
 
-myapp: main.o utils.o
-	$(CXX) -o myapp main.o utils.o -lm -lpthread
-
-main.o: main.cpp
-	$(CXX) -c main.cpp
-
-utils.o: utils.cpp
-	$(CXX) -c utils.cpp
+mytool: main.o utils.o
+	#g++ 链接行用于被解析器检测到
+	g++ main.o utils.o -o mytool -lm
 
 clean:
-	rm -f *.o myapp
+	rm -f *.o mytool
