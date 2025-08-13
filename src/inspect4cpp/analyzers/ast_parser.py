@@ -1,198 +1,91 @@
 """
 ast_parser.py
 ====================================================================
+C++ AST utilities powered by libclang (auto-initialized).
 
-This module provides functionality for dynamically locating and configuring
-libclang, parsing C/C++ source files, printing abstract syntax trees (AST),
-and extracting source code segments corresponding to AST nodes. It is intended
-for use in static analysis tools, development environments, and code auditing systems.
+Overview
+--------
+This module provides:
+  1) C++ source parsing via libclang
+  2) Recursive AST printing with optional filtering
+  3) Source snippet extraction for AST nodes
+  4) Batch parsing helpers and compact AST summaries
 
-Key Features
-------------
-1. **libclang Resolution**
-   - Checks the `LIBCLANG_PATH` environment variable.
-   - Falls back to platform-specific heuristics and system discovery tools such as
-     `pkg-config` or `ctypes.util.find_library`.
+Key design change
+-----------------
+*libclang discovery/initialization is no longer handled here.*  
+Instead, it is delegated to `libclang_auto` which is imported at the top for
+its side-effect (auto-initialization). This removes the need for users to set
+`LIBCLANG_PATH` manually and makes the module portable across HPC clusters,
+virtualenvs (pip `libclang`), system LLVM installs, and conda environments.
 
-2. **Source File Parsing**
-   - `parse_cpp_file`: Parses individual C++ files, reporting diagnostics and optionally
-     displaying AST structure.
-   - `parse_multiple_cpp_files`: Iteratively parses multiple files and summarises results.
+Usage
+-----
+Importing this module automatically ensures `clang.cindex` is bound to a
+working libclang shared library:
 
-3. **AST Traversal and Inspection**
-   - `print_ast`: Recursively traverses and prints the AST. Supports filtering by node kind
-     and limiting traversal depth.
+    from inspect4cpp.analyzers.ast_parser import parse_cpp_file, print_ast
 
-4. **Source Code Extraction**
-   - `get_source_segment`: Extracts the exact source code spanned by a given Clang AST node,
-     with optional file content caching for efficiency.
+If you prefer manual control of initialization, modify `libclang_auto.py` to
+disable its auto-run block and call `initialize_libclang()` early in your app.
 
-Environment Variables
----------------------
-- `LIBCLANG_PATH`: May be set to the absolute path of the `libclang` shared library
-  (e.g. `.so`, `.dylib`, or `.dll`) to override automatic detection.
+Environment variables (optional)
+--------------------------------
+- LIBCLANG_PATH: May point to the libclang *file* or the *directory* containing it.
+                 Normally you do not need to set this; `libclang_auto` resolves it.
 
 Dependencies
 ------------
-- Python 3.8 or higher
-- `clang` Python bindings (provided via LLVM)
-- Standard libraries: `os`, `platform`, `ctypes`, `subprocess`, `logging`, etc.
-
-Platform Support
-----------------
-- macOS (e.g., `/opt/homebrew/opt/llvm/lib/libclang.dylib`)
-- Linux (e.g., `/usr/lib/llvm-14/lib/libclang.so`)
-- Windows (e.g., `C:/Program Files/LLVM/bin/libclang.dll`)
+- Python 3.8+
+- libclang (from pip wheel `libclang` or a system/conda LLVM install)
+- clang Python bindings (provided with LLVM / clang.cindex)
 
 Logging
 -------
-The module uses the standard `logging` module (default level: INFO) to report
-status messages, errors, and parsing diagnostics. All errors are logged with
-contextual information to aid debugging and traceability.
+This module uses the standard `logging` package (default level: INFO). Adjust
+from your application as needed.
+
 """
 
-import os
-import platform
-import clang.cindex
-from clang.cindex import Config
-import ctypes.util
-import time
-import concurrent.futures
+from __future__ import annotations
+
 import logging
-import subprocess
+import os
+import time
+from typing import Iterable, Optional, Set
 
-# Setup logging - configure logging once at the top level
+# -----------------------------------------------------------------------------
+# Ensure libclang is located and initialized BEFORE importing clang.cindex.
+# This import performs the initialization as a side-effect.
+# -----------------------------------------------------------------------------
+from . import libclang_auto  # noqa: F401  # side-effect: initializes libclang
+
+import clang.cindex  # after libclang is initialized
+
+# Configure logging once at module import (application can override later)
 logger = logging.getLogger(__name__)
-logging.basicConfig(level=logging.INFO)
-
-
-def get_libclang_path():
-    """
-    Returns the path to the libclang shared library.
-
-    This function first checks the 'LIBCLANG_PATH' environment variable. If it is set and the path exists,
-    it returns that path. Otherwise, it falls back to guessing common installation paths based on the OS.
-
-    Returns:
-        str: Path to the libclang shared library.
-
-    Raises:
-        RuntimeError: If no valid path can be found.
-    """
-    # Check environment variable for LIBCLANG_PATH
-    env_path = os.getenv("LIBCLANG_PATH")
-    if env_path:
-        if os.path.exists(env_path) and os.path.isfile(env_path):
-            logger.info(f"Using libclang from environment: {env_path}")
-            return env_path
-        else:
-            logger.warning(
-                f"LIBCLANG_PATH is set but path does not exist or is not a file: {env_path}"
-            )
-
-    # Fallback to automatic detection
-    return guess_libclang_path()
-
-
-def guess_libclang_path():
-    """
-    Attempts to locate the libclang shared library by checking common installation paths
-    based on the current operating system.
-
-    Returns:
-        str: Path to the libclang shared library if found.
-
-    Raises:
-        RuntimeError: If no valid path is found.
-    """
-    # Try using system-provided lookup (with pkg-config or llvm-config if available)
-    try:
-        # Use pkg-config if available
-        libname = (
-            subprocess.check_output(["pkg-config", "--libs", "clang"]).decode().strip()
-        )
-        if libname and os.path.exists(libname):
-            logger.info(f"Found libclang via pkg-config: {libname}")
-            return libname
-    except subprocess.CalledProcessError:
-        pass  # If pkg-config fails, fall back to find_library
-
-    # If pkg-config is not available, fallback to find_library
-    libname = ctypes.util.find_library("clang")
-    if libname and os.path.exists(libname):
-        logger.info(f"Found libclang via system lookup: {libname}")
-        return libname
-
-    # Guess based on the OS
-    system = platform.system()
-    common_paths = []
-
-    if system == "Darwin":  # macOS
-        common_paths = [
-            "/opt/homebrew/opt/llvm/lib/libclang.dylib",
-            "/usr/local/opt/llvm/lib/libclang.dylib",
-        ]
-    elif system == "Linux":
-        common_paths = [
-            "/usr/lib/llvm-14/lib/libclang.so",
-            "/usr/lib/llvm-15/lib/libclang.so",
-            "/usr/lib/llvm-16/lib/libclang.so",
-            "/usr/lib/x86_64-linux-gnu/libclang-14.so.1",
-        ]
-    elif system == "Windows":
-        common_paths = [
-            "C:/Program Files/LLVM/bin/libclang.dll",
-            "C:/LLVM/bin/libclang.dll",
-        ]
-    else:
-        raise RuntimeError(f"Unsupported operating system: {system}")
-
-    for path in common_paths:
-        if os.path.exists(path):
-            logger.info(f"Found libclang at: {path}")
-            return path
-
-    # If no valid path is found, raise an error
-    raise RuntimeError(
-        f"libclang not found. Please install LLVM or set the LIBCLANG_PATH environment variable. "
-        f"System: {system}, Architecture: {platform.machine()}"
-    )
-
-
-# Main part to get libclang path and set it in Clang config
-try:
-    # Get libclang path
-    libclang_path = get_libclang_path()
-
-    # Set libclang path in Clang config
-    Config.set_library_file(libclang_path)
-    logger.info(f"Successfully set libclang path: {libclang_path}")
-
-except RuntimeError as e:
-    # If libclang path is not found, log the error and exit gracefully
-    logger.error(f"Error finding libclang path: {e}")
-    # Optionally, raise the exception again or handle further
-    raise
+if not logging.getLogger().handlers:
+    logging.basicConfig(level=logging.INFO)
 
 
 def parse_cpp_file(
-    filepath,
-    clang_args=None,
-    check_only=False,
-    verbose=False,
-    show_ast=False,
+    filepath: str,
+    clang_args: Optional[Iterable[str]] = None,
+    check_only: bool = False,
+    verbose: bool = False,
+    show_ast: bool = False,
     output=None,
 ):
     """
-    Parses a C++ source file and optionally returns the AST and diagnostics.
+    Parse a single C/C++ source file using libclang.
 
     Args:
-        filepath (str): Path to the C++ file to be parsed.
-        clang_args (list[str], optional): Clang compilation flags (e.g., ['-std=c++17']).
-        check_only (bool): If True, only checks if parsing succeeds.
-        verbose (bool): If True, prints diagnostics to console.
-        show_ast (bool): If True, prints AST structure to the output file.
-        output (file-like, optional): A writable file object to redirect output.
+        filepath: Path to the C/C++ file.
+        clang_args: Iterable of extra clang flags (e.g., ['-std=c++17']).
+        check_only: If True, only indicates success/failure (still returns diagnostics).
+        verbose: If True, prints diagnostics to stdout and/or `output`.
+        show_ast: If True, prints the AST to stdout and/or `output`.
+        output: Optional writable stream to mirror printed output.
 
     Returns:
         dict: {
@@ -208,12 +101,12 @@ def parse_cpp_file(
         raise ValueError(f"The path {filepath} is not a valid file.")
 
     index = clang.cindex.Index.create()
-    clang_args = clang_args or ["-std=c++17"]
+    args = list(clang_args) if clang_args is not None else ["-std=c++17"]
 
     try:
-        tu = index.parse(filepath, args=clang_args)
+        tu = index.parse(filepath, args=args)
     except clang.cindex.TranslationUnitLoadError as e:
-        logger.error(f"Error parsing {filepath}: {str(e)}")
+        logger.error(f"Error parsing {filepath}: {e}")
         return {
             "success": False,
             "tu": None,
@@ -221,7 +114,7 @@ def parse_cpp_file(
             "filepath": filepath,
         }
     except Exception as e:
-        logger.error(f"Unexpected error while parsing {filepath}: {str(e)}")
+        logger.error(f"Unexpected error while parsing {filepath}: {e}")
         return {
             "success": False,
             "tu": None,
@@ -258,35 +151,37 @@ def parse_cpp_file(
 
 
 def parse_multiple_cpp_files(
-    filepaths,
-    clang_args=None,
-    check_only=False,
-    verbose=False,
-    show_ast=False,
+    filepaths: Iterable[str],
+    clang_args: Optional[Iterable[str]] = None,
+    check_only: bool = False,
+    verbose: bool = False,
+    show_ast: bool = False,
     output=None,
 ):
     """
-    Parses multiple C++ source files and returns a dictionary of their results.
+    Parse multiple C/C++ files and return a mapping of results.
 
     Args:
-        filepaths (list[str]): C++ source files to parse.
-        clang_args (list[str], optional): Compilation flags.
-        check_only (bool): Skip output and diagnostics.
-        verbose (bool): Print diagnostics.
-        show_ast (bool): Print ASTs.
-        output (file-like, optional): Output stream for messages.
+        filepaths: Iterable of source file paths.
+        clang_args: Extra clang flags.
+        check_only: Skip AST printing; still returns diagnostics.
+        verbose: Print diagnostics if present.
+        show_ast: Print ASTs after parsing each file.
+        output: Optional writable stream for mirrored output.
 
     Returns:
-        dict[str, dict]: Filepath mapped to individual parse results.
+        dict[str, dict]: { filepath -> parse result dict }
     """
     results = {}
-    total_files = len(filepaths)
+    fp_list = list(filepaths)
+    total_files = len(fp_list)
     start_time = time.time()
 
-    for idx, path in enumerate(filepaths, start=1):
-        print(f"\n[{idx}/{total_files}] Parsing {path}")
+    for idx, path in enumerate(fp_list, start=1):
+        msg = f"[{idx}/{total_files}] Parsing {path}"
+        print("\n" + msg)
         if output:
-            output.write(f"[{idx}/{total_files}] Parsing {path}\n")
+            output.write(msg + "\n")
 
         try:
             result = parse_cpp_file(
@@ -297,8 +192,8 @@ def parse_multiple_cpp_files(
                 show_ast=show_ast,
                 output=output,
             )
-        except Exception as e:
-            logger.error(f"Error parsing file {path}: {str(e)}")
+        except Exception as e:  # defensive: keep batch parsing running
+            logger.error(f"Error parsing file {path}: {e}")
             result = {
                 "success": False,
                 "tu": None,
@@ -321,17 +216,27 @@ def parse_multiple_cpp_files(
     return results
 
 
-def print_ast(cursor, indent=0, max_depth=None, filter_kinds=None, output=None):
+def print_ast(
+    cursor: clang.cindex.Cursor,
+    indent: int = 0,
+    max_depth: Optional[int] = None,
+    filter_kinds: Optional[Set[clang.cindex.CursorKind]] = None,
+    output=None,
+):
     """
-    Recursively traverses and prints the AST (Abstract Syntax Tree) starting from the given Clang cursor.
+    Recursively print the AST starting at `cursor`.
 
     Args:
-        cursor (clang.cindex.Cursor): The root AST node to traverse.
-        indent (int): Indentation level (used for nested display).
-        max_depth (int, optional): Maximum recursive depth to print. If None, no limit is enforced.
-        filter_kinds (set[CursorKind], optional): If provided, only nodes matching these kinds are printed.
-                                                  All nodes are still traversed to reach matching children.
-        output (file-like, optional): If provided, output will be written here instead of stdout.
+        cursor: Root cursor to traverse.
+        indent: Current indentation level (used internally).
+        max_depth: If provided, stop traversal deeper than this depth.
+        filter_kinds: If provided, print only nodes matching these kinds.
+                      (Traversal still visits all nodes to reach children.)
+        output: Optional writable stream to mirror the output.
+
+    Notes:
+        - Depth limit applies to printing and traversal beyond that depth.
+        - Location (filename:line) is printed when available.
     """
     if max_depth is not None and indent > max_depth:
         return
@@ -363,25 +268,17 @@ def print_ast(cursor, indent=0, max_depth=None, filter_kinds=None, output=None):
         )
 
 
-def get_source_segment(node, file_cache=None):
+def get_source_segment(node: clang.cindex.Cursor, file_cache: Optional[dict] = None) -> str:
     """
-    Extract the source code snippet corresponding to a Clang AST node.
-
-    This function retrieves the exact portion of source code that the given
-    clang.cindex.Cursor node spans, using the file location and line/column
-    extents. It handles file caching for efficiency and performs defensive
-    checks to avoid errors with invalid inputs.
+    Extract the exact source code segment spanned by `node`.
 
     Args:
-        node (clang.cindex.Cursor): The AST node whose source code is to be extracted.
-        file_cache (dict, optional): A cache to store lines of each source file
-            to avoid repeatedly opening and reading the same file.
+        node: A libclang Cursor with a valid `extent`.
+        file_cache: Optional {file_path: list[str]} cache to avoid repeated I/O.
 
     Returns:
-        str: The extracted source code snippet as a string. Returns an empty string
-        if extraction fails or if the node is not a valid Cursor.
+        The trimmed source snippet as a string, or "" on failure.
     """
-    # Defensive check: node must have 'extent' (e.g., must be a Cursor)
     if not hasattr(node, "extent"):
         logger.error(f"get_source_segment() expects a Cursor, got: {type(node)}")
         return ""
@@ -391,7 +288,7 @@ def get_source_segment(node, file_cache=None):
         start = extent.start
         end = extent.end
 
-        # Ensure the start and end positions are from the same file
+        # Ensure both endpoints are within the same file
         if not (start.file and end.file and start.file.name == end.file.name):
             return ""
 
@@ -401,7 +298,7 @@ def get_source_segment(node, file_cache=None):
         if file_cache is None:
             file_cache = {}
 
-        # Load file content and cache it if not already cached
+        # Load file content (cached)
         if file_path not in file_cache:
             with open(file_path, "r", encoding="utf-8") as f:
                 file_cache[file_path] = f.readlines()
@@ -411,33 +308,46 @@ def get_source_segment(node, file_cache=None):
         # Extract lines spanning from start to end
         snippet_lines = lines[start.line - 1 : end.line]
 
-        # Trim the first and last lines according to column bounds
-        snippet_lines[0] = snippet_lines[0][start.column - 1 :]  # Trim start line
-        snippet_lines[-1] = snippet_lines[-1][: end.column - 1]  # Trim end line
+        # Trim first/last line by column bounds
+        snippet_lines[0] = snippet_lines[0][start.column - 1 :]
+        snippet_lines[-1] = snippet_lines[-1][: end.column - 1]
 
-        # Return the combined trimmed lines
         return "".join(snippet_lines).strip()
 
     except Exception as e:
-        # Log and fail gracefully
         logger.error(f"Error extracting source segment: {e}")
         return ""
 
 
-def extract_ast_summary(cursor, kinds=None, max_depth=None):
+def extract_ast_summary(
+    cursor: clang.cindex.Cursor,
+    kinds: Optional[Set[clang.cindex.CursorKind]] = None,
+    max_depth: Optional[int] = None,
+):
     """
-    Recursively extract AST summary from the given libclang cursor.
+    Build a compact, recursive AST summary starting at `cursor`.
 
-    - Always include the root node (TranslationUnit).
-    - Only apply `kinds` filter to child nodes.
-    - Return None only if the entire subtree is empty or excluded.
+    Rules:
+      - Always include the root node (depth == 0).
+      - Apply the `kinds` filter to children only.
+      - Limit recursion by `max_depth` if provided.
+
+    Returns:
+        dict | None: Nested structure with keys:
+            {
+              "kind": str,
+              "spelling": str | None,
+              "line": int,
+              "column": int,
+              "children": [ ... ]
+            }
+        Returns None if the entire subtree is excluded by filters/depth.
     """
 
-    def recurse(node, depth=0):
+    def recurse(node: clang.cindex.Cursor, depth: int = 0):
         if max_depth is not None and depth > max_depth:
             return None
 
-        # Always include root node (depth==0), apply filter only to children
         include_node = (depth == 0) or (kinds is None or node.kind in kinds)
         if not include_node:
             return None
