@@ -5,7 +5,7 @@
 <img src="images/inspect4cpp_icon.png" alt="inspect4C++ logo" width="200"/>
 
 **inspect4C++** is a modular static analysis toolkit for C++ codebases.
-It extracts structural and semantic insights from source code — including functions, classes, documentation, dependencies, and project structure— without requiring compilation.
+It extracts structural and semantic insights from source code — including functions, classes, documentation, dependencies, and project structure — without requiring compilation.
 
 > Inspired by [inspect4py](https://github.com/SoftwareUnderstanding/inspect4py), reimagined to address the complexity of modern C++ projects.
 
@@ -15,8 +15,32 @@ It extracts structural and semantic insights from source code — including func
 
 ### System Requirements
 
-* Python >= 3.8
-* libclang (version 16.0 or higher recommended)
+* **Python >= 3.10 (required)**
+  This project uses Python 3.10's [PEP 604](https://peps.python.org/pep-0604/) union type syntax (e.g. `str | None`),
+  which is **not supported** in Python 3.9 or lower.
+  If you are on Python < 3.10, please upgrade before installing.
+
+  <details>
+  <summary>Quick example: create a Python 3.10 virtual environment</summary>
+
+  **Linux / macOS:**
+
+  ```bash
+  python3.10 -m venv venv
+  source venv/bin/activate
+  ```
+
+  **Windows (PowerShell):**
+
+  ```powershell
+  py -3.10 -m venv venv
+  venv\Scripts\Activate.ps1
+  ```
+
+  </details>
+
+* libclang (version 16.0 or higher recommended) – used for C++ AST analysis
+
 * It is recommended to use a virtual environment for dependency isolation
 
 ### Clone the Repository
@@ -25,18 +49,19 @@ You may clone the repository using either of the following methods:
 
 * HTTPS:
 
-  ```
+  ```bash
   git clone https://git.ecdf.ed.ac.uk/msc-24-25/s2666548.git
   ```
+
 * SSH:
 
-  ```
+  ```bash
   git clone git@git.ecdf.ed.ac.uk:msc-24-25/s2666548.git
   ```
 
 Navigate into the project directory:
 
-```
+```bash
 cd s2666548
 ```
 
@@ -63,7 +88,7 @@ cd s2666548
 #### Linux / macOS:
 
 ```bash
-python -m venv venv
+python3.10 -m venv venv
 source venv/bin/activate
 
 pip install .
@@ -72,7 +97,7 @@ pip install .
 #### Windows (PowerShell):
 
 ```powershell
-python -m venv venv
+py -3.10 -m venv venv
 venv\Scripts\Activate.ps1
 
 pip install .
