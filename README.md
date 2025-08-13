@@ -5,7 +5,7 @@
 <img src="docs/images/inspect4cpp_icon.png" alt="inspect4C++ logo" width="200"/>
 
 **inspect4C++** is a modular static analysis toolkit for C++ codebases.
-It extracts structural and semantic insights from source code — including functions, classes, documentation, dependencies, and project structure— without requiring compilation.
+It extracts structural and semantic insights from source code — including functions, classes, documentation, dependencies, and project structure — without requiring compilation.
 
 > Inspired by [inspect4py](https://github.com/SoftwareUnderstanding/inspect4py), reimagined to address the complexity of modern C++ projects.
 
@@ -27,16 +27,29 @@ See the [Full Feature Overview](docs/index.md) for details.
 
 ### Installation
 
+> **Requirement:** Python >= 3.10 (due to usage of PEP 604 `str | None` syntax, not supported in Python < 3.10)
+
 ```bash
 git clone <repository-url>
 cd <repository-directory>
-python -m venv venv
+python3.10 -m venv venv
 source venv/bin/activate
 pip install .        # For CLI only
 pip install .'[web]' # For CLI + web interface
 ```
 
-See the [Installation Guide](docs/install.md) for system requirements and full instructions.
+**Windows (PowerShell)**:
+
+```powershell
+git clone <repository-url>
+cd <repository-directory>
+py -3.10 -m venv venv
+venv\Scripts\Activate.ps1
+pip install .        # For CLI only
+pip install .'[web]' # For CLI + web interface
+```
+
+See the [Installation Guide](docs/install.md) for detailed system requirements, including libclang setup.
 
 ---
 
