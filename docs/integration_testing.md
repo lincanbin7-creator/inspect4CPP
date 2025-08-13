@@ -39,7 +39,7 @@ Integration tests in *inspect4C++* cover:
 
 ## Test Environment
 
-* **Python**: 3.9+
+* **Python**: 3.10+
 * **Libraries**: All dependencies in `requirements.txt`
 * **Additional tools**:
 
