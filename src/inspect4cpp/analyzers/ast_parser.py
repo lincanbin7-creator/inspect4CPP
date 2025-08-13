@@ -13,7 +13,7 @@ This module provides:
 
 Key design change
 -----------------
-*libclang discovery/initialization is no longer handled here.*  
+*libclang discovery/initialization is no longer handled here.*
 Instead, it is delegated to `libclang_auto` which is imported at the top for
 its side-effect (auto-initialization). This removes the need for users to set
 `LIBCLANG_PATH` manually and makes the module portable across HPC clusters,
@@ -268,7 +268,9 @@ def print_ast(
         )
 
 
-def get_source_segment(node: clang.cindex.Cursor, file_cache: Optional[dict] = None) -> str:
+def get_source_segment(
+    node: clang.cindex.Cursor, file_cache: Optional[dict] = None
+) -> str:
     """
     Extract the exact source code segment spanned by `node`.
 
