@@ -1,3 +1,27 @@
+"""
+Unit tests for the software type detector.
+
+This test suite verifies that `classify_repo_type` correctly determines the
+type of a software repository based on its build system, project files, and
+language-specific metadata.
+
+Test coverage includes detection of:
+    - CMake-based applications (add_executable) and libraries (add_library)
+    - Makefile-based applications (targets like 'run') and libraries (targets starting with 'lib')
+    - Node.js applications (package.json with 'bin') and packages (no 'bin' field)
+    - Python packages (presence of setup.py or pyproject.toml)
+    - Script-only repositories (.py/.sh with shebang)
+    - Unknown type for empty or unrecognized projects
+
+Test strategy:
+    - Use fixture directories representing various project structures
+    - For Makefile application detection, mock `parse_makefile_project()` where needed
+    - Compare classification results against expected repository type
+
+Test data location:
+    - `test_files/test_software_type_detector/` under this directory
+"""
+
 import os
 from unittest.mock import patch
 from inspect4cpp.analyzers.software_type_detector import classify_repo_type
