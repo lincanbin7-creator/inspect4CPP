@@ -1,3 +1,23 @@
+"""
+Unit tests for the class extractor.
+
+These tests validate that the `extract_classes` function correctly parses C++ source
+files via Clang's AST to produce accurate metadata for:
+    - Class and struct names, locations, and templates
+    - Inheritance (base classes)
+    - Methods (signatures, qualifiers, access specifiers, doc comments)
+    - Data members (types, access specifiers, doc comments)
+    - Nested class/struct definitions
+
+Test approach:
+    - Build in-memory Clang translation units from sample C++ code
+    - Traverse the AST using the same logic as in production
+    - Assert correctness of extracted information against expected results
+
+Note:
+    Requires `libclang` and `clang.cindex` Python bindings installed.
+"""
+
 from clang.cindex import Cursor, CursorKind, AccessSpecifier
 from typing import List, Dict, Any, Optional
 
