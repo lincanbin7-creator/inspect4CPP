@@ -1,3 +1,26 @@
+"""
+Unit tests for the project info extractor.
+
+This test suite verifies that the following functions work correctly
+when extracting metadata from a local project directory:
+
+    - extract_readme(): Locates and reads README files (case-insensitive, various extensions)
+    - extract_license(): Detects license type (e.g., MIT) and extracts its full text
+    - extract_project_info(): Aggregates README, license, and GitHub stars count
+
+Test strategy:
+    - Use a fixture directory containing representative README and LICENSE files
+    - Validate text content against expected keywords and phrases
+    - Ensure file name matching is case-insensitive and supports multiple formats
+    - Confirm default handling for local projects with no GitHub star data
+
+Environment requirements:
+    - No network access required (tests run on local files only)
+
+Test data location:
+    - `test_files/test_project_info_extractor/` under this directory
+"""
+
 import os
 from inspect4cpp.analyzers.project_info_extractor import (
     extract_readme,
