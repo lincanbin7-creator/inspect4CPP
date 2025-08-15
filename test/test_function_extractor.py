@@ -1,3 +1,27 @@
+"""
+Unit tests for the C++ function extractor.
+
+This test suite verifies that `extract_functions` correctly parses and extracts
+information from C++ source files via Clang's AST, including:
+
+    - Free function signatures and argument types
+    - Member functions with access specifiers, static/virtual qualifiers
+    - Nested function calls and variable assignment tracking
+    - Lambda function detection and scope handling
+
+Test strategy:
+    - Parse sample C++ test files into Clang translation units
+    - Walk the AST using the same logic as in production extractor
+    - Assert extracted metadata matches expected structure and values
+
+Platform considerations:
+    - Dynamically sets Clang include paths for macOS and Linux
+    - Requires `libclang` and Python bindings (`clang.cindex`)
+
+Test data:
+    - Located in `test_files/test_function_extractor/` under this directory.
+"""
+
 import os
 import platform
 import pytest
