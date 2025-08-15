@@ -1,3 +1,26 @@
+"""
+Unit tests for the structure tree generator.
+
+This test suite verifies that `build_directory_tree` correctly scans a project
+directory and produces a structured representation of its contents while applying
+filtering rules.
+
+Test coverage includes:
+    - Correct naming and typing of the root directory node
+    - Inclusion of valid C++ source/header files (.cpp, .cc, .h, .hpp)
+    - Exclusion of files with unsupported extensions (e.g., .txt, .py)
+    - Ignoring hidden files and directories by default
+    - Recursively including subdirectories and their valid files
+
+Test strategy:
+    - Use a fixture directory with a mix of allowed and disallowed files
+    - Assert presence or absence of specific files/folders according to the rules
+    - Validate correct nesting of subdirectories in the tree
+
+Test data location:
+    - `test_files/test_structure_tree/` under this directory
+"""
+
 import os
 import pytest
 from inspect4cpp.analyzers.structure_tree import build_directory_tree
