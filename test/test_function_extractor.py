@@ -18,7 +18,10 @@ The test runner dynamically configures Clang's include paths based on the host o
 """
 
 # Base directory for test files
-TEST_DIR = os.path.join(os.path.dirname(__file__), "test_files", "test_function_extractor")
+TEST_DIR = os.path.join(
+    os.path.dirname(__file__), "test_files", "test_function_extractor"
+)
+
 
 def get_clang_args() -> list:
     """
@@ -26,7 +29,7 @@ def get_clang_args() -> list:
 
     On macOS, Clang needs explicit system paths to C++ standard library and built-in headers.
     On Linux, default paths usually suffice unless using nonstandard distributions.
-    
+
     Returns:
         list[str]: List of arguments to pass to Clang parser.
     """
@@ -34,19 +37,26 @@ def get_clang_args() -> list:
 
     if platform.system() == "Darwin":
         args += [
-            "-isystem", "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1",
-            "-isystem", "/Library/Developer/CommandLineTools/usr/lib/clang/17/include",
-            "-isystem", "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include",
+            "-isystem",
+            "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1",
+            "-isystem",
+            "/Library/Developer/CommandLineTools/usr/lib/clang/17/include",
+            "-isystem",
+            "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include",
         ]
     elif platform.system() == "Linux":
         # You may expand these paths if needed for your Linux distribution
         args += [
-            "-isystem", "/usr/include/c++/11",
-            "-isystem", "/usr/lib/clang/17/include",
-            "-isystem", "/usr/include",
+            "-isystem",
+            "/usr/include/c++/11",
+            "-isystem",
+            "/usr/lib/clang/17/include",
+            "-isystem",
+            "/usr/include",
         ]
 
     return args
+
 
 def get_cursor(filename: str):
     """
@@ -63,16 +73,20 @@ def get_cursor(filename: str):
     tu = index.parse(
         filepath,
         args=get_clang_args(),
-        options=TranslationUnit.PARSE_DETAILED_PROCESSING_RECORD | TranslationUnit.PARSE_INCOMPLETE
+        options=TranslationUnit.PARSE_DETAILED_PROCESSING_RECORD
+        | TranslationUnit.PARSE_INCOMPLETE,
     )
 
     diagnostics = [d for d in tu.diagnostics if d.severity >= 2]
     if diagnostics:
         print(f"\nClang diagnostics for {filename}:")
         for d in diagnostics:
-            print(f"  {d.location.file}:{d.location.line}:{d.location.column} - {d.spelling}")
+            print(
+                f"  {d.location.file}:{d.location.line}:{d.location.column} - {d.spelling}"
+            )
 
     return tu.cursor
+
 
 def test_simple_functions():
     cursor = get_cursor("simple_functions.cpp")
@@ -82,6 +96,7 @@ def test_simple_functions():
     assert "greet" in result
     assert "printf" in result["greet"]["calls"]
 
+
 def test_class_methods():
     cursor = get_cursor("class_methods.cpp")
     result = extract_functions(cursor)
@@ -90,6 +105,7 @@ def test_class_methods():
     assert result["Calculator::add"]["access"] == "AccessSpecifier.PUBLIC"
     assert result["Calculator::multiply"]["is_static"]
     assert result["Calculator::abstract_operation"]["is_virtual"]
+
 
 def test_nested_calls_and_vars():
     cursor = get_cursor("nested_calls_and_vars.cpp")
@@ -112,6 +128,7 @@ def test_nested_calls_and_vars():
     store_vars = result["compute"]["store_vars_calls"]
     if store_vars:
         assert "y" in store_vars
+
 
 def test_lambda_and_scope():
     cursor = get_cursor("lambda_and_scope.cpp")

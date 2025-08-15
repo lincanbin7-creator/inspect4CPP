@@ -2,18 +2,21 @@ import os
 from inspect4cpp.analyzers.project_info_extractor import (
     extract_readme,
     extract_license,
-    extract_project_info
+    extract_project_info,
 )
 
 # Path to the test fixture directory containing sample README and LICENSE
-TEST_DIR = os.path.join(os.path.dirname(__file__), "test_files", "test_project_info_extractor")
+TEST_DIR = os.path.join(
+    os.path.dirname(__file__), "test_files", "test_project_info_extractor"
+)
+
 
 def test_extract_readme():
     """
     Unit test for extract_readme().
 
     Objective:
-        Ensure the function correctly locates and reads the content of a README file 
+        Ensure the function correctly locates and reads the content of a README file
         in a given local project directory.
 
     Validates:
@@ -28,12 +31,13 @@ def test_extract_readme():
     assert "Test Project" in readme
     assert "verify project_info_extractor" in readme
 
+
 def test_extract_license():
     """
     Unit test for extract_license().
 
     Objective:
-        Verify that the license extractor can correctly identify and categorize 
+        Verify that the license extractor can correctly identify and categorize
         the license type (e.g., MIT) and extract its full content.
 
     Validates:
@@ -48,12 +52,13 @@ def test_extract_license():
     assert license_info["type"] == "MIT"
     assert "MIT License" in license_info["text"]
 
+
 def test_extract_project_info_local():
     """
     Integration test for extract_project_info() on a local path.
 
     Objective:
-        Ensure the function returns a complete summary of project-level metadata 
+        Ensure the function returns a complete summary of project-level metadata
         from a local directory, including README, license, and GitHub stars (if any).
 
     Validates:

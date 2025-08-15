@@ -4,7 +4,10 @@ from clang.cindex import Index
 from inspect4cpp.analyzers.metadata_extractor import extract_metadata_from_ast
 
 # Path to test C++ source files for metadata extraction
-TEST_DIR = os.path.join(os.path.dirname(__file__), "test_files", "test_metadata_extractor")
+TEST_DIR = os.path.join(
+    os.path.dirname(__file__), "test_files", "test_metadata_extractor"
+)
+
 
 def parse_and_extract(filename: str):
     """
@@ -20,6 +23,7 @@ def parse_and_extract(filename: str):
     index = Index.create()
     tu = index.parse(path, args=["-std=c++17"])
     return extract_metadata_from_ast(tu.cursor)
+
 
 def test_extract_functions_and_globals():
     """
@@ -54,6 +58,7 @@ def test_extract_functions_and_globals():
     if typed:
         assert any("int" in g["type"] for g in typed)
 
+
 def test_extract_structs():
     """
     Test extraction of struct definitions and their member fields.
@@ -71,6 +76,7 @@ def test_extract_structs():
     member_names = {m["name"] for m in point["members"]}
     assert "x" in member_names
     assert "y" in member_names
+
 
 def test_extract_classes():
     """
@@ -93,6 +99,7 @@ def test_extract_classes():
     assert "add" in method_names
     assert "memory" in member_names
     assert "multiply" in method_names or "multiply" in member_names
+
 
 def test_extract_enums():
     """

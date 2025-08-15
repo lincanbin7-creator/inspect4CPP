@@ -22,6 +22,7 @@ FIXTURES = os.path.realpath(
     os.path.join("test", "test_files", "test_dependencies_extractor")
 )
 
+
 def test_extract_includes_from_file_main():
     """
     main.cpp has both system (<...>) and local ("...") includes.
@@ -35,6 +36,7 @@ def test_extract_includes_from_file_main():
     assert "local_header.h" in includes
     assert "subdir/util.hpp" in includes
 
+
 def test_extract_includes_from_file_no_includes():
     """
     no_includes.cpp should yield an empty list.
@@ -44,6 +46,7 @@ def test_extract_includes_from_file_no_includes():
     print("\n[DEBUG] includes from no_includes.cpp:", includes)
     assert includes == []
 
+
 def test_classify_includes():
     """
     classify_includes should split system vs. local headers correctly.
@@ -52,7 +55,8 @@ def test_classify_includes():
     system, local = classify_includes(mix)
     print(f"\n[DEBUG] system={system}, local={local}")
     assert set(system) == {"iostream", "vector"}
-    assert set(local)  == {"local_header.h", "subdir/util.hpp"}
+    assert set(local) == {"local_header.h", "subdir/util.hpp"}
+
 
 def test_extract_cmake_dependencies_and_repo_summary(tmp_path, monkeypatch):
     """

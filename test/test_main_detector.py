@@ -31,6 +31,7 @@ from inspect4cpp.analyzers.main_detector import detect_main_functions
 # Helper utilities
 # ------------------------------------------------------------------------------
 
+
 def write(tmpdir: str, relpath: str, contents: str) -> str:
     """
     Write a file under `tmpdir/relpath` with dedented `contents`.
@@ -54,6 +55,7 @@ def relkey(root: str, abspath: str) -> str:
 # ------------------------------------------------------------------------------
 # Fixtures
 # ------------------------------------------------------------------------------
+
 
 @pytest.fixture(scope="module")
 def clang_ready():
@@ -81,6 +83,7 @@ def project_dir(tmp_path, clang_ready):
 # Core feature tests
 # ------------------------------------------------------------------------------
 
+
 def test_main_with_calls_and_return(project_dir):
     """
     Verifies:
@@ -88,7 +91,10 @@ def test_main_with_calls_and_return(project_dir):
     - has_return is True.
     - Result keys are relative to the project root.
     """
-    p = write(project_dir, "main_with_calls.cpp", r"""
+    p = write(
+        project_dir,
+        "main_with_calls.cpp",
+        r"""
         int init(){ return 0; }
         void run(){}
 
@@ -97,7 +103,8 @@ def test_main_with_calls_and_return(project_dir):
             run();
             return 0;
         }
-    """)
+    """,
+    )
     result = detect_main_functions(project_dir)
 
     key = relkey(project_dir, p)
@@ -113,14 +120,18 @@ def test_main_without_return(project_dir):
     - 'greet' appears in called_functions.
     - has_return is False (omitted return is allowed in C++).
     """
-    p = write(project_dir, "main_without_return.cpp", r"""
+    p = write(
+        project_dir,
+        "main_without_return.cpp",
+        r"""
         void greet(){}
 
         int main() {
             greet();
             // no return
         }
-    """)
+    """,
+    )
     result = detect_main_functions(project_dir)
     key = relkey(project_dir, p)
     assert key in result
@@ -139,7 +150,10 @@ def test_main_uses_argc_argv(project_dir):
     as an array subscript expression. The no-op `(void)argv;` ensures a reference
     node is present.
     """
-    p = write(project_dir, "main_using_variables.cpp", r"""
+    p = write(
+        project_dir,
+        "main_using_variables.cpp",
+        r"""
         #include <cstdio>
 
         int main(int argc, char** argv) {
@@ -149,7 +163,8 @@ def test_main_uses_argc_argv(project_dir):
             }
             return 0;
         }
-    """)
+    """,
+    )
     result = detect_main_functions(project_dir)
     key = relkey(project_dir, p)
     assert key in result
@@ -165,7 +180,10 @@ def test_nested_calls_detected(project_dir):
     - Direct call 'setup' should be present.
     - Indirect call 'run' (inside setup) should not be present.
     """
-    p = write(project_dir, "nested/main_nested_calls.cpp", r"""
+    p = write(
+        project_dir,
+        "nested/main_nested_calls.cpp",
+        r"""
         void run(){}
         void setup(){ run(); }
 
@@ -173,7 +191,8 @@ def test_nested_calls_detected(project_dir):
             setup();
             return 0;
         }
-    """)
+    """,
+    )
     result = detect_main_functions(project_dir)
     key = relkey(project_dir, p)
     assert key in result
@@ -187,11 +206,15 @@ def test_nested_calls_detected(project_dir):
 # Edge cases and robustness
 # ------------------------------------------------------------------------------
 
+
 def test_dedup_and_sorted(project_dir):
     """
     called_functions must be deduplicated and sorted alphabetically by the implementation.
     """
-    p = write(project_dir, "dedup.cpp", r"""
+    p = write(
+        project_dir,
+        "dedup.cpp",
+        r"""
         int foo(); int bar();
         int foo(){ return 0; }
         int bar(){ return 0; }
@@ -200,7 +223,8 @@ def test_dedup_and_sorted(project_dir):
             foo(); bar(); foo(); bar();
             return 0;
         }
-    """)
+    """,
+    )
     result = detect_main_functions(project_dir)
     key = relkey(project_dir, p)
     feats = result[key][0]["feature"]
@@ -211,9 +235,13 @@ def test_file_without_main_not_in_result(project_dir):
     """
     Files without a `main` definition must not appear in the result.
     """
-    p = write(project_dir, "no_main.cpp", r"""
+    p = write(
+        project_dir,
+        "no_main.cpp",
+        r"""
         int util(){ return 1; }
-    """)
+    """,
+    )
     result = detect_main_functions(project_dir)
     key = relkey(project_dir, p)
     assert key not in result
@@ -224,20 +252,27 @@ def test_parser_error_is_tolerated(project_dir):
     A syntactically broken file must not cause the entire scan to fail.
     Only the absence of an exception is asserted.
     """
-    write(project_dir, "broken.cpp", r"""
+    write(
+        project_dir,
+        "broken.cpp",
+        r"""
         int main( {        // intentionally broken
             return 0;
         }
-    """)
+    """,
+    )
     result = detect_main_functions(project_dir)  # should not raise
     assert isinstance(result, dict)
 
 
-@pytest.mark.parametrize("name,code", [
-    ("alt_ext.c",   "int main(void){ return 0; }"),
-    ("alt_ext.cc",  "int main(){ return 0; }"),
-    ("alt_ext.cxx", "int main(){ return 0; }"),
-])
+@pytest.mark.parametrize(
+    "name,code",
+    [
+        ("alt_ext.c", "int main(void){ return 0; }"),
+        ("alt_ext.cc", "int main(){ return 0; }"),
+        ("alt_ext.cxx", "int main(){ return 0; }"),
+    ],
+)
 def test_multiple_extensions_detected(project_dir, name, code):
     """
     The file collector should include .c, .cc, and .cxx extensions.
@@ -255,14 +290,18 @@ def test_call_expr_with_empty_spelling_not_included(project_dir):
     libclang builds. The detector guards with `if node.spelling:`. An empty string
     must not appear in called_functions.
     """
-    p = write(project_dir, "func_ptr.cpp", r"""
+    p = write(
+        project_dir,
+        "func_ptr.cpp",
+        r"""
         int callee(){ return 0; }
         int main(){
             int (*fp)() = callee;
             fp();                 // may have empty CALL_EXPR.spelling
             return 0;
         }
-    """)
+    """,
+    )
     result = detect_main_functions(project_dir)
     key = relkey(project_dir, p)
     feats = result[key][0]["feature"]
@@ -275,7 +314,10 @@ def test_declaration_and_definition_collected_but_has_definition_features(projec
     In a file containing both a forward declaration and a definition of `main`,
     at least one recorded entry must reflect the definition (non-empty features).
     """
-    p = write(project_dir, "decl_and_def.cpp", r"""
+    p = write(
+        project_dir,
+        "decl_and_def.cpp",
+        r"""
         int main(int argc, char** argv); // forward declaration
 
         int helper(){ return 0; }
@@ -284,12 +326,16 @@ def test_declaration_and_definition_collected_but_has_definition_features(projec
             helper();
             return 0;
         }
-    """)
+    """,
+    )
     result = detect_main_functions(project_dir)
     key = relkey(project_dir, p)
     assert key in result
     assert any(
-        ("helper" in entry["feature"]["called_functions"] and entry["feature"]["has_return"])
+        (
+            "helper" in entry["feature"]["called_functions"]
+            and entry["feature"]["has_return"]
+        )
         for entry in result[key]
     )
 
@@ -300,9 +346,13 @@ def test_void_main_current_behavior(project_dir):
     If the implementation later enforces `int` return type, this assertion should be
     revised to expect exclusion instead.
     """
-    p = write(project_dir, "void_main.cpp", r"""
+    p = write(
+        project_dir,
+        "void_main.cpp",
+        r"""
         void main() { /* non-standard, intentionally present to document behavior */ }
-    """)
+    """,
+    )
     result = detect_main_functions(project_dir)
     key = relkey(project_dir, p)
     assert key in result, "Current behavior includes `void main()`."

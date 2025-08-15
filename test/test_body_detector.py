@@ -52,7 +52,9 @@ def test_detected_function_names_and_metadata():
 
     # --- simple.cpp ---
     simple_funcs = features.get(relpath_from_fixtures("simple.cpp"))
-    assert simple_funcs is not None, "Expected functions to be extracted from simple.cpp"
+    assert (
+        simple_funcs is not None
+    ), "Expected functions to be extracted from simple.cpp"
 
     simple_names = {f["name"] for f in simple_funcs}
     assert simple_names == {"foo", "bar", "helper"}
@@ -63,7 +65,9 @@ def test_detected_function_names_and_metadata():
 
     # --- multiple.cpp ---
     multiple_funcs = features.get(relpath_from_fixtures("multiple.cpp"))
-    assert multiple_funcs is not None, "Expected functions to be extracted from multiple.cpp"
+    assert (
+        multiple_funcs is not None
+    ), "Expected functions to be extracted from multiple.cpp"
 
     multi_names = {f["name"] for f in multiple_funcs}
     assert multi_names == {"multiply", "isPositive"}
@@ -102,5 +106,6 @@ def test_skips_empty_or_comments_only_files():
     Confirm that files with no meaningful code (only comments or empty) are ignored.
     """
     features = extract_function_body_features(FIXTURES)
-    assert relpath_from_fixtures("comments_only.cpp") not in features, \
-        "Comments-only file should not appear in output"
+    assert (
+        relpath_from_fixtures("comments_only.cpp") not in features
+    ), "Comments-only file should not appear in output"

@@ -47,7 +47,7 @@ def extract_classes(cursor: Cursor) -> List[Dict[str, Any]]:
         raw = node.raw_comment
         if raw:
             # Normalize line endings and strip surrounding whitespace
-            return raw.strip().replace('\r\n', '\n')
+            return raw.strip().replace("\r\n", "\n")
         return None
 
     def format_location(loc) -> str:
@@ -61,10 +61,12 @@ def extract_classes(cursor: Cursor) -> List[Dict[str, Any]]:
             class_info: Dict[str, Any] = {
                 "name": node.spelling,
                 "location": format_location(node.location),
-                "is_template": any(tok.spelling == "template" for tok in node.get_tokens()),
+                "is_template": any(
+                    tok.spelling == "template" for tok in node.get_tokens()
+                ),
                 "bases": [],
                 "methods": [],
-                "members": []
+                "members": [],
             }
 
             # Attach class-level documentation if present
@@ -88,7 +90,7 @@ def extract_classes(cursor: Cursor) -> List[Dict[str, Any]]:
                 elif kind in (
                     CursorKind.CONSTRUCTOR,
                     CursorKind.DESTRUCTOR,
-                    CursorKind.CXX_METHOD
+                    CursorKind.CXX_METHOD,
                 ):
                     method_info: Dict[str, Any] = {
                         "name": child.spelling,
@@ -97,7 +99,7 @@ def extract_classes(cursor: Cursor) -> List[Dict[str, Any]]:
                             for arg in child.get_arguments()
                         ],
                         "access": str(child.access_specifier),
-                        "location": format_location(child.location)
+                        "location": format_location(child.location),
                     }
 
                     # Return type for methods (constructors have no result_type)
@@ -127,7 +129,7 @@ def extract_classes(cursor: Cursor) -> List[Dict[str, Any]]:
                         "name": child.spelling,
                         "type": child.type.spelling,
                         "access": str(child.access_specifier),
-                        "location": format_location(child.location)
+                        "location": format_location(child.location),
                     }
                     fdoc = get_doc(child)
                     if fdoc:

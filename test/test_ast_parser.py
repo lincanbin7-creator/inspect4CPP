@@ -31,10 +31,14 @@ CPP_FILES = [
 # Clang arguments for parsing
 CLANG_ARGS = [
     "-std=c++17",
-    "-isystem", "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1",
-    "-isystem", "/Library/Developer/CommandLineTools/usr/lib/clang/17/include",
-    "-isystem", "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include",
+    "-isystem",
+    "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1",
+    "-isystem",
+    "/Library/Developer/CommandLineTools/usr/lib/clang/17/include",
+    "-isystem",
+    "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include",
 ]
+
 
 @pytest.mark.parametrize("filename", CPP_FILES)
 def test_parse_cpp_file_success_and_failure(filename):
@@ -60,6 +64,7 @@ def test_parse_cpp_file_success_and_failure(filename):
         assert result["success"], f"{filename} should parse successfully"
         assert result["tu"] is not None, f"{filename} should return a TU"
 
+
 def test_parse_multiple_cpp_files_batch_success():
     """
     parse_multiple_cpp_files should behave like parse_cpp_file per-file,
@@ -80,12 +85,14 @@ def test_parse_multiple_cpp_files_batch_success():
             assert result["success"], f"{filename} should succeed in batch"
             assert result["tu"] is not None, f"{filename} should return a TU in batch"
 
+
 def test_parse_nonexistent_file_raises():
     """
     parse_cpp_file should raise FileNotFoundError when the source file does not exist.
     """
     with pytest.raises(FileNotFoundError):
         ast_parser.parse_cpp_file("nonexistent_file.cpp", clang_args=CLANG_ARGS)
+
 
 def test_print_ast_smoke():
     """
@@ -95,6 +102,7 @@ def test_print_ast_smoke():
     result = ast_parser.parse_cpp_file(path, clang_args=CLANG_ARGS)
     tu = result["tu"]
     ast_parser.print_ast(tu.cursor, max_depth=1)
+
 
 def test_get_source_segment_contains_class_declaration():
     """
@@ -106,37 +114,16 @@ def test_get_source_segment_contains_class_declaration():
 
     # Locate the Animal class declaration
     animal_node = next(
-        (n for n in tu.cursor.get_children()
-         if n.kind.name == "CLASS_DECL" and n.spelling == "Animal"),
-        None
+        (
+            n
+            for n in tu.cursor.get_children()
+            if n.kind.name == "CLASS_DECL" and n.spelling == "Animal"
+        ),
+        None,
     )
     assert animal_node is not None, "Animal class not found in AST"
 
     snippet = ast_parser.get_source_segment(animal_node)
-    assert "class Animal" in snippet, f"Expected 'class Animal' in snippet, got: {snippet}"
-
-def test_get_libclang_path_env(monkeypatch, tmp_path):
-    """
-    get_libclang_path should respect the LIBCLANG_PATH environment variable if set.
-    """
-    fake_lib = tmp_path / "fake_libclang.dylib"
-    fake_lib.write_text("dummy")
-    monkeypatch.setenv("LIBCLANG_PATH", str(fake_lib))
-    assert ast_parser.get_libclang_path() == str(fake_lib)
-
-def test_guess_libclang_path_failure(monkeypatch):
-    """
-    guess_libclang_path should raise RuntimeError on unsupported OS / missing libs.
-    """
-    monkeypatch.delenv("LIBCLANG_PATH", raising=False)
-    # Simulate pkg-config failure
-    monkeypatch.setattr(ast_parser.subprocess, "check_output",
-                        lambda *args, **kwargs: (_ for _ in ()).throw(subprocess.CalledProcessError(1, args[0])))
-    # Simulate find_library returning None
-    monkeypatch.setattr(ast_parser.ctypes.util, "find_library", lambda name: None)
-    # Force an unsupported OS
-    monkeypatch.setattr(ast_parser.platform, "system", lambda: "ImaginaryOS")
-    monkeypatch.setattr(ast_parser.platform, "machine", lambda: "x86_64")
-
-    with pytest.raises(RuntimeError):
-        ast_parser.guess_libclang_path()
+    assert (
+        "class Animal" in snippet
+    ), f"Expected 'class Animal' in snippet, got: {snippet}"

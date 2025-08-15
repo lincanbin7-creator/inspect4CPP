@@ -5,6 +5,7 @@ from inspect4cpp.analyzers.structure_tree import build_directory_tree
 # Define the test directory for structure_tree tests
 TEST_DIR = os.path.join(os.path.dirname(__file__), "test_files", "test_structure_tree")
 
+
 def test_basic_tree_structure():
     """
     Test the basic construction of a directory tree.
@@ -29,6 +30,7 @@ def test_basic_tree_structure():
     assert ".hidden_file" not in top_level_names  # hidden file ignored
     assert "subdir" in top_level_names
 
+
 def test_subdirectory_inclusion():
     """
     Test that subdirectories are correctly parsed and their valid C++ files included.
@@ -48,10 +50,11 @@ def test_subdirectory_inclusion():
     assert "helper.hpp" in subdir_files
     assert "script.py" not in subdir_files  # filtered by extension
 
+
 def test_ignore_hidden_folder():
     """
     Test that hidden folders are ignored when ignore_hidden=True (default).
-    
+
     Ensures:
     - Directories beginning with '.' are not included in the result
     - Their contents are not traversed

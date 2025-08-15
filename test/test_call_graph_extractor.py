@@ -13,6 +13,7 @@ and then extract_call_graph to analyze function call relationships.
 
 Fixtures are located in test/test_files/test_call_graph_extractor.
 """
+
 import os
 import pytest
 from inspect4cpp.analyzers.call_graph_extractor import extract_call_graph
@@ -20,38 +21,36 @@ from inspect4cpp.analyzers.ast_parser import parse_cpp_file
 
 # Directory with C++ source fixtures for call graph testing
 FIXTURE_DIR = os.path.join(
-    os.path.dirname(__file__),
-    "test_files",
-    "test_call_graph_extractor"
+    os.path.dirname(__file__), "test_files", "test_call_graph_extractor"
 )
 
-@pytest.mark.parametrize("filename,expected", [
-    # Simple free function chain: main -> foo -> bar
-    ("simple_calls.cpp", {
-        "main": ["foo"],
-        "foo": ["bar"],
-        "bar": []
-    }),
-    # Two callers init and cleanup both call common()
-    ("multiple_callers.cpp", {
-        "main": ["a", "b"],
-        "a": ["common"],
-        "b": ["common"],
-        "common": []
-    }),
-    # Class methods including constructor and member invocation
-    ("method_call.cpp", {
-        "main": ["Worker::Worker", "Worker::execute"],
-        "Worker::execute": ["Worker::setup"],
-        "Worker::setup": []
-    }),
-    # Recursive function and an unused function
-    ("recursive_and_unused.cpp", {
-        "main": ["recurse"],
-        "recurse": ["recurse"],
-        "unused": []
-    }),
-])
+
+@pytest.mark.parametrize(
+    "filename,expected",
+    [
+        # Simple free function chain: main -> foo -> bar
+        ("simple_calls.cpp", {"main": ["foo"], "foo": ["bar"], "bar": []}),
+        # Two callers init and cleanup both call common()
+        (
+            "multiple_callers.cpp",
+            {"main": ["a", "b"], "a": ["common"], "b": ["common"], "common": []},
+        ),
+        # Class methods including constructor and member invocation
+        (
+            "method_call.cpp",
+            {
+                "main": ["Worker::Worker", "Worker::execute"],
+                "Worker::execute": ["Worker::setup"],
+                "Worker::setup": [],
+            },
+        ),
+        # Recursive function and an unused function
+        (
+            "recursive_and_unused.cpp",
+            {"main": ["recurse"], "recurse": ["recurse"], "unused": []},
+        ),
+    ],
+)
 def test_extract_call_graph(filename, expected):
     """
     Verify that extract_call_graph produces the expected mapping for each fixture.
@@ -76,6 +75,10 @@ def test_extract_call_graph(filename, expected):
         print(f"{caller} -> {callees}")
 
     # Filter and sort for comparison
-    cleaned = {fn: sorted(callees) for fn, callees in call_graph.items() if fn in expected}
+    cleaned = {
+        fn: sorted(callees) for fn, callees in call_graph.items() if fn in expected
+    }
 
-    assert cleaned == expected, f"Call graph mismatch for {filename}: got {cleaned}, expected {expected}"
+    assert (
+        cleaned == expected
+    ), f"Call graph mismatch for {filename}: got {cleaned}, expected {expected}"

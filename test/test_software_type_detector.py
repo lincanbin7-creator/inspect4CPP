@@ -2,7 +2,10 @@ import os
 from unittest.mock import patch
 from inspect4cpp.analyzers.software_type_detector import classify_repo_type
 
-BASE_DIR = os.path.join(os.path.dirname(__file__), "test_files", "test_software_type_detector")
+BASE_DIR = os.path.join(
+    os.path.dirname(__file__), "test_files", "test_software_type_detector"
+)
+
 
 def test_cmake_application():
     """
@@ -12,6 +15,7 @@ def test_cmake_application():
     result = classify_repo_type(path)
     assert result == "application"
 
+
 def test_cmake_library():
     """
     Verify that a CMake-based project with add_library is classified as 'library'.
@@ -19,6 +23,7 @@ def test_cmake_library():
     path = os.path.join(BASE_DIR, "lib_cmake")
     result = classify_repo_type(path)
     assert result == "library"
+
 
 def test_make_application():
     """
@@ -37,12 +42,16 @@ def test_make_application():
         "source_files": ["main.cpp"],
         "dependencies": [],
         "warnings": [],
-        "error": None
+        "error": None,
     }
 
-    with patch("inspect4cpp.analyzers.software_type_detector.parse_makefile_project", return_value=mock_result):
+    with patch(
+        "inspect4cpp.analyzers.software_type_detector.parse_makefile_project",
+        return_value=mock_result,
+    ):
         result = classify_repo_type(path)
         assert result == "application"
+
 
 def test_make_library():
     """
@@ -52,6 +61,7 @@ def test_make_library():
     result = classify_repo_type(path)
     assert result == "library"
 
+
 def test_node_application():
     """
     Verify that a Node.js project with a 'bin' field in package.json is classified as 'application'.
@@ -59,6 +69,7 @@ def test_node_application():
     path = os.path.join(BASE_DIR, "node_app")
     result = classify_repo_type(path)
     assert result == "application"
+
 
 def test_node_package():
     """
@@ -68,6 +79,7 @@ def test_node_package():
     result = classify_repo_type(path)
     assert result == "package"
 
+
 def test_python_package():
     """
     Verify that a project with setup.py or pyproject.toml is classified as 'package'.
@@ -76,6 +88,7 @@ def test_python_package():
     result = classify_repo_type(path)
     assert result == "package"
 
+
 def test_script():
     """
     Verify that a directory containing .py/.sh files with shebang is classified as 'script'.
@@ -83,6 +96,7 @@ def test_script():
     path = os.path.join(BASE_DIR, "script_only")
     result = classify_repo_type(path)
     assert result == "script"
+
 
 def test_unknown_type():
     """
