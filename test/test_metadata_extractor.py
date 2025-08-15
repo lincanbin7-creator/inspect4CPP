@@ -1,3 +1,28 @@
+"""
+Unit tests for the metadata extractor.
+
+This test suite verifies that `extract_metadata_from_ast` correctly parses C++ source
+files via Clang's AST to collect structured metadata for:
+
+    - Global functions (names, parameters, return types if available)
+    - Global variables (names, types if resolvable)
+    - Structs and their member fields
+    - Classes, including methods and member variables
+    - Enums and their constants
+
+Test strategy:
+    - Parse representative C++ test files into Clang translation units
+    - Walk the AST with the production metadata extractor
+    - Compare extracted metadata against expected names and relationships
+
+Environment requirements:
+    - `libclang` and Python bindings (`clang.cindex`)
+    - C++17 compiler support for parsing test sources
+
+Test data location:
+    - `test_files/test_metadata_extractor/` under this directory
+"""
+
 import os
 import pytest
 from clang.cindex import Index
